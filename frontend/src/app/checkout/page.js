@@ -216,7 +216,7 @@ export default function CheckoutPage() {
               disabled={loading}
               style={{ width: '100%' }}
             >
-              {loading ? 'Processing...' : `Pay GH₵${cartTotal.toFixed(2)} with Paystack`}
+              {loading ? 'Processing...' : `Pay GHS ${cartTotal.toFixed(2)} with Paystack`}
             </button>
             <p style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: '1rem' }}>
               🔒 Secure payment powered by Paystack
@@ -228,12 +228,12 @@ export default function CheckoutPage() {
             {cart.map((item) => (
               <div key={item.id} className="cart-summary-row">
                 <span>{item.name} × {item.quantity}</span>
-                <span>GH₵{(item.price * item.quantity).toFixed(2)}</span>
+                <span>GHS {(item.price * item.quantity).toFixed(2)}</span>
               </div>
             ))}
             <div className="cart-summary-total">
               <span>Total</span>
-              <span>GH₵{cartTotal.toFixed(2)}</span>
+              <span>GHS {cartTotal.toFixed(2)}</span>
             </div>
           </div>
         </div>

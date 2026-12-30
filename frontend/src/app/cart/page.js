@@ -49,7 +49,7 @@ export default function CartPage() {
                 <div className="cart-item-info">
                   <div className="cart-item-name">{item.name}</div>
                   <div className="cart-item-price">
-                    GH₵{Number(item.price).toFixed(2)}
+                    GHS {Number(item.price).toFixed(2)}
                   </div>
                 </div>
                 <div className="cart-item-controls">
@@ -84,12 +84,12 @@ export default function CartPage() {
             {cart.map((item) => (
               <div key={item.id} className="cart-summary-row">
                 <span>{item.name} × {item.quantity}</span>
-                <span>GH₵{(item.price * item.quantity).toFixed(2)}</span>
+                <span>GHS {(item.price * item.quantity).toFixed(2)}</span>
               </div>
             ))}
             <div className="cart-summary-total">
               <span>Total</span>
-              <span>GH₵{cartTotal.toFixed(2)}</span>
+              <span>GHS {cartTotal.toFixed(2)}</span>
             </div>
             <Link
               href="/checkout"

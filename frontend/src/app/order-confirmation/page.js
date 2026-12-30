@@ -38,30 +38,30 @@ function ConfirmationContent() {
         <title>Receipt - ${orderReference}</title>
         <style>
           body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
-          .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #d4a843; padding-bottom: 20px; }
-          .header h1 { color: #d4a843; margin: 0; font-size: 28px; }
-          .header p { margin: 5px 0; color: #666; }
+          .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #E56A13; padding-bottom: 20px; }
+          .header h1 { color: #4A210D; margin: 0; font-size: 28px; }
+          .header p { margin: 5px 0; color: #5C3A26; }
           .info-section { margin: 20px 0; }
           .info-row { display: flex; justify-content: space-between; margin: 8px 0; }
-          .label { font-weight: bold; color: #333; }
-          .value { color: #666; }
+          .label { font-weight: bold; color: #4A210D; }
+          .value { color: #5C3A26; }
           table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-          th { background: #f5f5f5; padding: 12px; text-align: left; border-bottom: 2px solid #d4a843; }
-          td { padding: 12px; border-bottom: 1px solid #eee; }
-          .total-row { font-weight: bold; font-size: 18px; background: #f9f9f9; }
-          .footer { margin-top: 40px; text-align: center; color: #999; font-size: 12px; border-top: 1px solid #eee; padding-top: 20px; }
-          .paid-stamp { color: #4ade80; font-weight: bold; font-size: 24px; text-align: center; margin: 20px 0; }
+          th { background: #FDF7EE; padding: 12px; text-align: left; border-bottom: 2px solid #E56A13; color: #4A210D; }
+          td { padding: 12px; border-bottom: 1px solid #EADBC8; }
+          .total-row { font-weight: bold; font-size: 18px; background: #FAF2E6; }
+          .footer { margin-top: 40px; text-align: center; color: #84634E; font-size: 12px; border-top: 1px solid #EADBC8; padding-top: 20px; }
+          .paid-stamp { color: #2E8B57; font-weight: bold; font-size: 24px; text-align: center; margin: 20px 0; }
           @media print { body { padding: 20px; } }
         </style>
       </head>
       <body>
         <div class="header">
-          <h1>WELL CONNECTED</h1>
-          <p>Premium Provisions Store</p>
+          <h1>Well Connected Store</h1>
+          <p>Good Food. Better Life.</p>
           <p>Payment Receipt</p>
         </div>
         
-        <div class="paid-stamp">✅ PAID</div>
+        <div class="paid-stamp">PAID</div>
         
         <div class="info-section">
           <div class="info-row">
@@ -74,7 +74,7 @@ function ConfirmationContent() {
           </div>
           <div class="info-row">
             <span class="label">Payment Status:</span>
-            <span class="value" style="color: #4ade80; font-weight: bold;">PAID</span>
+            <span class="value" style="color: #2E8B57; font-weight: bold;">PAID</span>
           </div>
           ${orderDetails.paymentReference ? `
           <div class="info-row">
@@ -85,7 +85,7 @@ function ConfirmationContent() {
         </div>
 
         <div class="info-section">
-          <h3 style="color: #d4a843; margin-bottom: 10px;">Customer Information</h3>
+          <h3 style="color: #E56A13; margin-bottom: 10px;">Customer Information</h3>
           <div class="info-row">
             <span class="label">Name:</span>
             <span class="value">${orderDetails.customerName}</span>
@@ -106,7 +106,7 @@ function ConfirmationContent() {
           </div>
         </div>
 
-        <h3 style="color: #d4a843; margin-top: 30px;">Order Items</h3>
+        <h3 style="color: #E56A13; margin-top: 30px;">Order Items</h3>
         <table>
           <thead>
             <tr>
@@ -121,20 +121,20 @@ function ConfirmationContent() {
               <tr>
                 <td>${item.productName || `Product #${item.product_id}`}</td>
                 <td>${item.quantity}</td>
-                <td>GH₵${Number(item.productPrice || 0).toFixed(2)}</td>
-                <td>GH₵${(Number(item.productPrice || 0) * item.quantity).toFixed(2)}</td>
+                <td>GHS ${Number(item.productPrice || 0).toFixed(2)}</td>
+                <td>GHS ${(Number(item.productPrice || 0) * item.quantity).toFixed(2)}</td>
               </tr>
             `).join('')}
             <tr class="total-row">
               <td colspan="3" style="text-align: right;">TOTAL PAID:</td>
-              <td style="color: #d4a843;">GH₵${Number(total).toFixed(2)}</td>
+              <td style="color: #E56A13;">GHS ${Number(total).toFixed(2)}</td>
             </tr>
           </tbody>
         </table>
 
         <div class="footer">
           <p>Thank you for your payment!</p>
-          <p>For inquiries, contact us at support@wellconnected.com</p>
+          <p>For inquiries, contact us at +233 50 123 4567 or support@wellconnected.com</p>
         </div>
 
         <script>
@@ -177,7 +177,7 @@ function ConfirmationContent() {
           </div>
           {total && (
             <div style={{ marginTop: '0.5rem', color: 'var(--color-text-secondary)' }}>
-              Total: GH₵{Number(total).toFixed(2)}
+              Total: GHS {Number(total).toFixed(2)}
             </div>
           )}
           {paid === 'true' && (
