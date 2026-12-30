@@ -33,9 +33,22 @@ export default function ProductDetailPage() {
 
   const handleAddToCart = () => {
     if (product) {
-      const itemToAdd = selectedPackSize < product.pack_size && product.sell_individually
-        ? { ...product, name: `${product.name} (${selectedPackSize} ${selectedPackSize === 1 ? 'unit' : 'units'})`, price: product.unit_price * selectedPackSize, pack_size: selectedPackSize, isCustomPack: true }
-        : product;
+      const isSingleUnit = selectedPackSize < product.pack_size && product.sell_individually;
+      const itemToAdd = isSingleUnit
+        ? {
+            ...product,
+            product_id: product.id,
+            purchase_type: 'unit',
+            name: `${product.name} (${selectedPackSize} ${selectedPackSize === 1 ? 'unit' : 'units'})`,
+            price: product.unit_price * selectedPackSize,
+            pack_size: selectedPackSize,
+            isCustomPack: true,
+          }
+        : {
+            ...product,
+            product_id: product.id,
+            purchase_type: 'pack',
+          };
       addToCart(itemToAdd, quantity);
       toast.success(`${itemToAdd.name} added to cart!`);
     }
@@ -110,46 +123,37 @@ export default function ProductDetailPage() {
               </span>
             )}
             <h1>{product.name}</h1>
-            
-            {/* Debug info - remove after testing */}
-            {process.env.NODE_ENV === 'development' && (
-              <div style={{ padding: '0.5rem', background: '#333', fontSize: '0.8rem', marginBottom: '1rem' }}>
-                sell_individually: {String(product.sell_individually)} | 
-                pack_size: {product.pack_size} | 
-                unit_price: {product.unit_price}
-              </div>
-            )}
-            
+
             {/* Pack Size Selector - Single Unit or Whole Pack */}
             {product.sell_individually && product.pack_size > 1 && product.unit_price && (
-              <div style={{ marginBottom: '1.5rem', padding: '1rem', background: 'rgba(212, 175, 55, 0.1)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-gold)' }}>
-                <label className="form-label" style={{ marginBottom: '0.75rem', display: 'block', color: 'var(--color-gold)' }}>
+              <div style={{ marginBottom: '1.5rem', padding: '1rem', background: 'var(--color-primary-muted)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-gold)' }}>
+                <label className="form-label" style={{ marginBottom: '0.75rem', display: 'block', color: 'var(--color-primary-dark)' }}>
                   Choose purchase option:
                 </label>
-                
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <button
                     className={`btn ${selectedPackSize === 1 ? 'btn-primary' : 'btn-secondary'}`}
                     onClick={() => { setSelectedPackSize(1); setQuantity(1); }}
-                    style={{ padding: '1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}
+                    style={{ padding: '1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', borderRadius: 'var(--radius-md)' }}
                   >
                     <span style={{ fontSize: '1.1rem', fontWeight: 600 }}>Single Unit</span>
-                    <span style={{ fontSize: '0.9rem', opacity: 0.9 }}>GH₵{Number(product.unit_price).toFixed(2)}</span>
+                    <span style={{ fontSize: '0.9rem', opacity: 0.9 }}>GHS {Number(product.unit_price).toFixed(2)}</span>
                   </button>
                   <button
                     className={`btn ${selectedPackSize === product.pack_size ? 'btn-primary' : 'btn-secondary'}`}
                     onClick={() => { setSelectedPackSize(product.pack_size); setQuantity(1); }}
-                    style={{ padding: '1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}
+                    style={{ padding: '1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', borderRadius: 'var(--radius-md)' }}
                   >
                     <span style={{ fontSize: '1.1rem', fontWeight: 600 }}>Full Pack</span>
-                    <span style={{ fontSize: '0.9rem', opacity: 0.9 }}>{product.pack_size} units - GH₵{Number(product.price).toFixed(2)}</span>
+                    <span style={{ fontSize: '0.9rem', opacity: 0.9 }}>{product.pack_size} units - GHS {Number(product.price).toFixed(2)}</span>
                   </button>
                 </div>
               </div>
             )}
 
             <div className="product-detail-price">
-              GH₵{Number(getCurrentPrice()).toFixed(2)}
+              GHS {Number(getCurrentPrice()).toFixed(2)}
               {selectedPackSize === product.pack_size && product.pack_size > 1 && (
                 <span style={{ fontSize: '0.9rem', color: 'var(--color-text-muted)', marginLeft: '0.75rem' }}>
                   (Pack of {product.pack_size})

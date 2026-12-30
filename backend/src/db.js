@@ -6,6 +6,17 @@ const db = createClient({
   authToken: process.env.TURSO_AUTH_TOKEN,
 });
 
+async function runSafeMigration(sql) {
+  try {
+    await db.execute(sql);
+  } catch (err) {
+    const msg = String(err?.message || '').toLowerCase();
+    if (!msg.includes('duplicate column') && !msg.includes('already exists')) {
+      console.warn('Migration notice:', err?.message || err);
+    }
+  }
+}
+
 async function initDB() {
   try {
     await db.execute(`
@@ -13,7 +24,8 @@ async function initDB() {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         email TEXT UNIQUE NOT NULL,
         password TEXT NOT NULL,
-        role TEXT DEFAULT 'admin'
+        role TEXT DEFAULT 'admin',
+        token_version INTEGER DEFAULT 0
       )
     `);
 
@@ -43,10 +55,10 @@ async function initDB() {
         totalPrice REAL NOT NULL,
         status TEXT DEFAULT 'pending',
         paymentReference TEXT,
+        receiptToken TEXT,
         createdAt TEXT DEFAULT (datetime('now'))
       )
     `);
-
 
     await db.execute(`
       CREATE TABLE IF NOT EXISTS order_items (
@@ -54,22 +66,24 @@ async function initDB() {
         order_id INTEGER NOT NULL,
         product_id INTEGER NOT NULL,
         quantity INTEGER NOT NULL,
+        unit_price REAL,
+        purchase_type TEXT DEFAULT 'pack',
         FOREIGN KEY (order_id) REFERENCES orders(id),
         FOREIGN KEY (product_id) REFERENCES products(id)
       )
     `);
 
-    // Bundles: group of products with set or discounted price
     await db.execute(`
       CREATE TABLE IF NOT EXISTS bundles (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         description TEXT,
         price REAL,
-        discount REAL, -- percent discount (0-100), null if not used
+        discount REAL,
         is_active INTEGER DEFAULT 1
       )
     `);
+
     await db.execute(`
       CREATE TABLE IF NOT EXISTS bundle_products (
         bundle_id INTEGER NOT NULL,
@@ -79,6 +93,23 @@ async function initDB() {
         FOREIGN KEY (product_id) REFERENCES products(id)
       )
     `);
+
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS rate_limits (
+        key TEXT PRIMARY KEY,
+        count INTEGER NOT NULL,
+        reset_at INTEGER NOT NULL
+      )
+    `);
+
+    // Safe idempotent migrations for pre-existing databases
+    await runSafeMigration('ALTER TABLE users ADD COLUMN token_version INTEGER DEFAULT 0');
+    await runSafeMigration('ALTER TABLE orders ADD COLUMN receiptToken TEXT');
+    await runSafeMigration('ALTER TABLE order_items ADD COLUMN unit_price REAL');
+    await runSafeMigration("ALTER TABLE order_items ADD COLUMN purchase_type TEXT DEFAULT 'pack'");
+    await runSafeMigration(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_payment_ref ON orders(paymentReference) WHERE paymentReference IS NOT NULL'
+    );
 
     console.log('✅ Database tables initialized');
   } catch (error) {

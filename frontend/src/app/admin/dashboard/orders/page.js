@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api';
+import { escapeHtml, openSafePrintWindow } from '@/lib/sanitize';
 import toast from 'react-hot-toast';
-import { FiTrash2, FiDownload, FiPrinter } from 'react-icons/fi';
+import { FiTrash2, FiPrinter } from 'react-icons/fi';
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState([]);
@@ -13,7 +14,7 @@ export default function AdminOrdersPage() {
   const fetchOrders = async () => {
     try {
       const data = await apiFetch('/orders');
-      setOrders(data);
+      setOrders(Array.isArray(data) ? data : []);
     } catch (error) {
       toast.error('Failed to fetch orders');
     } finally {
@@ -56,108 +57,105 @@ export default function AdminOrdersPage() {
       return;
     }
 
-    const printWindow = window.open('', '_blank');
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Receipt - ${order.orderReference || order.id}</title>
-        <style>
-          body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
-          .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #d4a843; padding-bottom: 20px; }
-          .header h1 { color: #d4a843; margin: 0; font-size: 28px; }
-          .header p { margin: 5px 0; color: #666; }
-          .info-section { margin: 20px 0; }
-          .info-row { display: flex; justify-content: space-between; margin: 8px 0; }
-          .label { font-weight: bold; color: #333; }
-          .value { color: #666; }
-          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-          th { background: #f5f5f5; padding: 12px; text-align: left; border-bottom: 2px solid #d4a843; }
-          td { padding: 12px; border-bottom: 1px solid #eee; }
-          .total-row { font-weight: bold; font-size: 18px; background: #f9f9f9; }
-          .footer { margin-top: 40px; text-align: center; color: #999; font-size: 12px; border-top: 1px solid #eee; padding-top: 20px; }
-          @media print { body { padding: 20px; } }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <h1>WELL CONNECTED</h1>
-          <p>Premium Provisions Store</p>
-          <p>Order Receipt</p>
-        </div>
-        
-        <div class="info-section">
-          <div class="info-row">
-            <span class="label">Order Reference:</span>
-            <span class="value">${order.orderReference || `#${order.id}`}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">Date:</span>
-            <span class="value">${order.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">Status:</span>
-            <span class="value" style="text-transform: uppercase; color: #4ade80;">${order.status}</span>
-          </div>
-        </div>
-
-        <div class="info-section">
-          <h3 style="color: #d4a843; margin-bottom: 10px;">Customer Information</h3>
-          <div class="info-row">
-            <span class="label">Name:</span>
-            <span class="value">${order.customerName}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">Phone:</span>
-            <span class="value">${order.phone}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">Delivery Address:</span>
-            <span class="value">${order.address}</span>
-          </div>
-        </div>
-
-        <h3 style="color: #d4a843; margin-top: 30px;">Order Items</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th>Quantity</th>
-              <th>Unit Price</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${order.items.map(item => `
-              <tr>
-                <td>${item.productName || `Product #${item.product_id}`}</td>
-                <td>${item.quantity}</td>
-                <td>GH₵${Number(item.productPrice || 0).toFixed(2)}</td>
-                <td>GH₵${(Number(item.productPrice || 0) * item.quantity).toFixed(2)}</td>
-              </tr>
-            `).join('')}
-            <tr class="total-row">
-              <td colspan="3" style="text-align: right;">TOTAL:</td>
-              <td style="color: #d4a843;">GH₵${Number(order.totalPrice).toFixed(2)}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="footer">
-          <p>Thank you for your business!</p>
-          <p>For inquiries, contact us at support@wellconnected.com</p>
-        </div>
-
-        <script>
-          window.onload = function() {
-            window.print();
-          }
-        </script>
-      </body>
-      </html>
+    const styles = `
+      body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; color: #3E1A08; }
+      .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #E56A13; padding-bottom: 20px; }
+      .header h1 { color: #4A210D; margin: 0; font-size: 28px; }
+      .header p { margin: 5px 0; color: #5C3A26; }
+      .info-section { margin: 20px 0; }
+      .info-row { display: flex; justify-content: space-between; margin: 8px 0; gap: 16px; }
+      .label { font-weight: bold; color: #4A210D; }
+      .value { color: #5C3A26; }
+      table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+      th { background: #FDF7EE; padding: 12px; text-align: left; border-bottom: 2px solid #E56A13; color: #4A210D; }
+      td { padding: 12px; border-bottom: 1px solid #EADBC8; }
+      .total-row { font-weight: bold; font-size: 18px; background: #FAF2E6; }
+      .footer { margin-top: 40px; text-align: center; color: #84634E; font-size: 12px; border-top: 1px solid #EADBC8; padding-top: 20px; }
+      @media print { body { padding: 20px; } }
     `;
-    printWindow.document.write(html);
-    printWindow.document.close();
+
+    const orderRef = escapeHtml(order.orderReference || `#${order.id}`);
+    const dateText = escapeHtml(order.createdAt ? new Date(order.createdAt).toLocaleString() : '—');
+    const statusText = escapeHtml(String(order.status || '').toUpperCase());
+    const customerName = escapeHtml(order.customerName);
+    const phone = escapeHtml(order.phone);
+    const address = escapeHtml(order.address);
+    const items = Array.isArray(order.items) ? order.items : [];
+    const itemRows = items
+      .map((item) => {
+        const unitPrice = Number(item.unit_price ?? item.productPrice ?? 0);
+        const qty = Number(item.quantity || 0);
+        const name = escapeHtml(item.productName || `Product #${item.product_id}`);
+        return `
+          <tr>
+            <td>${name}</td>
+            <td>${escapeHtml(qty)}</td>
+            <td>GHS ${escapeHtml(unitPrice.toFixed(2))}</td>
+            <td>GHS ${escapeHtml((unitPrice * qty).toFixed(2))}</td>
+          </tr>`;
+      })
+      .join('');
+
+    const bodyMarkup = `
+      <div class="header">
+        <h1>Well Connected Store</h1>
+        <p>Good Food. Better Life.</p>
+        <p>Order Receipt</p>
+      </div>
+      <div class="info-section">
+        <div class="info-row">
+          <span class="label">Order Reference:</span>
+          <span class="value">${orderRef}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Date:</span>
+          <span class="value">${dateText}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Status:</span>
+          <span class="value" style="color: #2E8B57; font-weight: bold;">${statusText}</span>
+        </div>
+      </div>
+      <div class="info-section">
+        <h3 style="color: #E56A13; margin-bottom: 10px;">Customer Information</h3>
+        <div class="info-row">
+          <span class="label">Name:</span>
+          <span class="value">${customerName}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Phone:</span>
+          <span class="value">${phone}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Delivery Address:</span>
+          <span class="value">${address}</span>
+        </div>
+      </div>
+      <h3 style="color: #E56A13; margin-top: 30px;">Order Items</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Quantity</th>
+            <th>Unit Price</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemRows}
+          <tr class="total-row">
+            <td colspan="3" style="text-align: right;">TOTAL:</td>
+            <td style="color: #E56A13;">GHS ${escapeHtml(Number(order.totalPrice || 0).toFixed(2))}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="footer">
+        <p>Thank you for your business!</p>
+        <p>For inquiries, contact us at +233 50 123 4567 or support@wellconnected.com</p>
+      </div>
+    `;
+
+    openSafePrintWindow(`Receipt - ${order.orderReference || order.id}`, styles, bodyMarkup);
   };
 
   const getBadgeClass = (status) => {
@@ -203,7 +201,7 @@ export default function AdminOrdersPage() {
             </thead>
             <tbody>
               {orders.map((order) => (
-                <React.Fragment key={order.id}>
+                <Fragment key={order.id}>
                   <tr
                     onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
                     style={{ cursor: 'pointer' }}
@@ -214,7 +212,7 @@ export default function AdminOrdersPage() {
                     <td>{order.customerName}</td>
                     <td>{order.phone}</td>
                     <td style={{ color: 'var(--color-gold)', fontWeight: 600 }}>
-                      GH₵{Number(order.totalPrice).toFixed(2)}
+                      GHS {Number(order.totalPrice).toFixed(2)}
                     </td>
                     <td>
                       <span className={getBadgeClass(order.status)}>{order.status}</span>
@@ -268,30 +266,34 @@ export default function AdminOrdersPage() {
                             {order.address}
                           </div>
                           <div style={{ fontWeight: 600, fontSize: '0.85rem', marginBottom: '0.5rem' }}>Items:</div>
-                          {order.items.map((item, idx) => (
-                            <div
-                              key={idx}
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                padding: '0.5rem 0',
-                                fontSize: '0.85rem',
-                                borderBottom: idx < order.items.length - 1 ? '1px solid var(--color-border)' : 'none',
-                              }}
-                            >
-                              <span>
-                                {item.productName || `Product #${item.product_id}`} × {item.quantity}
-                              </span>
-                              <span style={{ color: 'var(--color-gold)', fontWeight: 600 }}>
-                                GH₵{(Number(item.productPrice || 0) * item.quantity).toFixed(2)}
-                              </span>
-                            </div>
-                          ))}
+                          {order.items.map((item, idx) => {
+                            const unitPrice = Number(item.unit_price ?? item.productPrice ?? 0);
+                            return (
+                              <div
+                                key={idx}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  padding: '0.5rem 0',
+                                  fontSize: '0.85rem',
+                                  borderBottom: idx < order.items.length - 1 ? '1px solid var(--color-border)' : 'none',
+                                }}
+                              >
+                                <span>
+                                  {item.productName || `Product #${item.product_id}`}
+                                  {item.purchase_type === 'unit' ? ' (Single)' : ''} × {item.quantity}
+                                </span>
+                                <span style={{ color: 'var(--color-gold)', fontWeight: 600 }}>
+                                  GHS {(unitPrice * item.quantity).toFixed(2)}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       </td>
                     </tr>
                   )}
-                </React.Fragment>
+                </Fragment>
               ))}
             </tbody>
           </table>

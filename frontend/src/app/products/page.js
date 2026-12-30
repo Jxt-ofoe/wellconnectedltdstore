@@ -1,136 +1,172 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import Link from 'next/link';
+import { Suspense, useState, useEffect, useMemo } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import ProductCard from '@/components/ProductCard';
 import { apiFetch } from '@/lib/api';
-import { FiSearch, FiChevronRight } from 'react-icons/fi';
+import { FEATURED_CATEGORIES, matchesCategoryFilter } from '@/lib/categories';
+import { FiSearch } from 'react-icons/fi';
 
-const categoryImages = {
-  'Rice': '/rice.jpg',
-  'Cooking Oil': '/oil.jpg',
-  'Noodles & Pasta': '/pasta.jpg',
-  'Sugar & Sweeteners': '/sugar.jpg',
-  'Dairy & Beverages': '/diary.jpg',
-  'Household & Cleaning': '/household.jpg',
-  'Seasoning & Spices': '/spice.jpg',
-  'Canned & Packaged Foods': '/cannedfood.jpg',
-  'Toiletries': '/toiletries.jpg',
-  'Flour & Baking': '/floor.png',
-  'Frozen Foods': '/frozen.jpg',
-};
+function ProductsContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
 
-export default function ProductsPage() {
+  const urlCategory = searchParams.get('category') || 'All';
+  const urlSearch = searchParams.get('search') || '';
+
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(urlSearch);
+  const [selectedCategory, setSelectedCategory] = useState(urlCategory);
+
+  useEffect(() => {
+    setSelectedCategory(urlCategory);
+  }, [urlCategory]);
+
+  useEffect(() => {
+    setSearch(urlSearch);
+  }, [urlSearch]);
 
   useEffect(() => {
     apiFetch('/products')
-      .then(setProducts)
+      .then((data) => setProducts(Array.isArray(data) ? data : []))
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
 
-  const categories = useMemo(() => {
-    const catMap = {};
+  const categoryPills = useMemo(() => {
+    const featuredNames = FEATURED_CATEGORIES.map((c) => c.name);
+    const covered = new Set(
+      FEATURED_CATEGORIES.flatMap((c) => c.mappedCategories.map((m) => m.toLowerCase()))
+    );
+    const extras = [];
     products.forEach((p) => {
-      if (p.category) {
-        if (!catMap[p.category]) {
-          catMap[p.category] = { name: p.category, count: 0, minPrice: p.price, maxPrice: p.price };
+      if (p.category && !covered.has(p.category.trim().toLowerCase())) {
+        if (!extras.includes(p.category)) {
+          extras.push(p.category);
         }
-        catMap[p.category].count++;
-        catMap[p.category].minPrice = Math.min(catMap[p.category].minPrice, p.price);
-        catMap[p.category].maxPrice = Math.max(catMap[p.category].maxPrice, p.price);
       }
     });
-    return Object.values(catMap).sort((a, b) => a.name.localeCompare(b.name));
+    return ['All', ...featuredNames, ...extras.sort()];
   }, [products]);
 
-  const filteredCategories = useMemo(() => {
-    if (!search) return categories;
-    const q = search.toLowerCase();
-    return categories.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        products.some(
-          (p) => p.category === c.name && p.name.toLowerCase().includes(q)
-        )
-    );
-  }, [categories, search, products]);
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((product) => {
+      const catMatch = matchesCategoryFilter(product, selectedCategory);
+      if (!catMatch) return false;
+      if (!q) return true;
+      return (
+        (product.name || '').toLowerCase().includes(q) ||
+        (product.description || '').toLowerCase().includes(q) ||
+        (product.category || '').toLowerCase().includes(q)
+      );
+    });
+  }, [products, selectedCategory, search]);
 
+  const handleSelectCategory = (cat) => {
+    setSelectedCategory(cat);
+    const params = new URLSearchParams();
+    if (cat !== 'All') params.set('category', cat);
+    if (search.trim()) params.set('search', search.trim());
+    const qs = params.toString();
+    router.replace(qs ? `/products?${qs}` : '/products', { scroll: false });
+  };
+
+  return (
+    <div className="page container">
+      <div className="page-header animate-fade-in">
+        <h1>{selectedCategory === 'All' ? 'Shop All Products' : selectedCategory}</h1>
+        <p>
+          {loading
+            ? 'Loading fresh foodstuffs and frozen favorites...'
+            : `${filteredProducts.length} product${filteredProducts.length !== 1 ? 's' : ''} available`}
+        </p>
+      </div>
+
+      <div className="filter-bar">
+        <div className="search-wrapper">
+          <FiSearch />
+          <input
+            type="text"
+            id="products-search-input"
+            className="search-input"
+            placeholder="Search products or categories..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="category-pills-row" role="tablist" aria-label="Filter by category">
+        {categoryPills.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            role="tab"
+            aria-selected={selectedCategory === cat}
+            className={`category-pill-btn ${selectedCategory === cat ? 'active' : ''}`}
+            onClick={() => handleSelectCategory(cat)}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="product-grid" aria-busy="true">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <div key={i} className="product-skeleton">
+              <div className="skeleton-box skeleton-img" />
+              <div className="skeleton-box skeleton-title" />
+              <div className="skeleton-box skeleton-price" />
+              <div className="skeleton-box skeleton-btn" />
+            </div>
+          ))}
+        </div>
+      ) : filteredProducts.length === 0 ? (
+        <div className="empty-state">
+          <h3>No products found</h3>
+          <p style={{ marginBottom: '1.25rem' }}>
+            Try another category or clear your search filter.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setSearch('');
+              handleSelectCategory('All');
+            }}
+          >
+            View All Products
+          </button>
+        </div>
+      ) : (
+        <div className="product-grid">
+          {filteredProducts.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ProductsPage() {
   return (
     <>
       <Navbar />
-      <div className="page container">
-        <div className="page-header animate-fade-in">
-          <h1>Our Provisions</h1>
-          <p>Select a category to browse available products</p>
-        </div>
-
-        <div className="filter-bar">
-          <div className="search-wrapper">
-            <FiSearch />
-            <input
-              type="text"
-              className="search-input"
-              placeholder="Search categories or products..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+      <Suspense
+        fallback={
+          <div className="page container">
+            <div className="spinner" />
           </div>
-        </div>
-
-        {loading ? (
-          <div className="spinner" />
-        ) : filteredCategories.length === 0 ? (
-          <div className="empty-state">
-            <h3>No categories found</h3>
-            <p>Try adjusting your search</p>
-          </div>
-        ) : (
-          <div className="category-grid">
-            {filteredCategories.map((cat) => (
-              <Link
-                key={cat.name}
-                href={`/products/category/${encodeURIComponent(cat.name)}`}
-                className="category-card animate-fade-in-up"
-              >
-                <div className="category-card-image-wrapper">
-                  <img
-                    src={categoryImages[cat.name] || '/placeholder.jpg'}
-                    alt={cat.name}
-                    className="category-card-image"
-                    loading="lazy"
-                  />
-                  <div className="category-card-overlay" />
-                  <span className="category-card-badge">
-                    {cat.count} product{cat.count !== 1 ? 's' : ''}
-                  </span>
-                </div>
-                <div className="category-card-content">
-                  <div className="category-card-body">
-                    <h3 className="category-card-name">{cat.name}</h3>
-                    <div className="category-card-price-tag">
-                      <span className="price-label">Starting from</span>
-                      <span className="price-value">
-                        GH₵{Number(cat.minPrice).toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="category-card-footer">
-                    <span className="category-card-action">Explore Category</span>
-                    <div className="category-card-arrow">
-                      <FiChevronRight />
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
+        }
+      >
+        <ProductsContent />
+      </Suspense>
       <Footer />
     </>
   );

@@ -10,8 +10,8 @@
 
 ```
 PORT=5000
-TURSO_DATABASE_URL=libsql://connected-ernest20.aws-us-east-1.turso.io
-TURSO_AUTH_TOKEN=eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3NzU2MTIzMTYsImlkIjoiMDE5ZDZhYmQtYTkwMS03MjEyLWI1NDQtYzA1ODM2NzMyYWNhIiwicmlkIjoiNTQ1M2NiMDktM2Y0YS00OTc3LWIxMTAtYmFlYzBiZTVkMzk3In0.aeRWplGdeALBNHSGkjTubEVP5mqP3QQqODJJLpW-rIzBt-J71jhd1bAXxNPz33h0a7MRtrHjUfz_EKVEbSnYAQ
+TURSO_DATABASE_URL=libsql://<your-database>.turso.io
+TURSO_AUTH_TOKEN=<your-turso-auth-token>
 JWT_SECRET=your-super-secret-jwt-key-change-me
 FRONTEND_URL=http://localhost:3000
 PAYSTACK_SECRET_KEY=sk_live_your_actual_secret_key
@@ -81,7 +81,7 @@ Then redeploy.
 node -e "
 const { createClient } = require('@libsql/client');
 const db = createClient({
-  url: 'libsql://connected-ernest20.aws-us-east-1.turso.io',
+  url: 'libsql://<your-database>.turso.io',
   authToken: 'YOUR_TOKEN_HERE'
 });
 db.execute('SELECT 1').then(() => console.log('✅ Connected')).catch(e => console.error('❌ Failed:', e));

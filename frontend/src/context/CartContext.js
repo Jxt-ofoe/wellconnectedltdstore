@@ -4,24 +4,32 @@ import { createContext, useContext, useState, useEffect } from 'react';
 
 const CartContext = createContext();
 
+function getCartKey(item) {
+  if (item.cartKey) return item.cartKey;
+  const prodId = item.product_id ?? item.id;
+  const pType = item.purchase_type === 'unit' ? 'unit' : 'pack';
+  return `${prodId}:${pType}`;
+}
+
 export function CartProvider({ children }) {
   const [cart, setCart] = useState([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Load cart from localStorage
   useEffect(() => {
     const saved = localStorage.getItem('wc_cart');
     if (saved) {
       try {
-        setCart(JSON.parse(saved));
-      } catch (e) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setCart(parsed.map((item) => ({ ...item, cartKey: getCartKey(item) })));
+        }
+      } catch {
         localStorage.removeItem('wc_cart');
       }
     }
     setIsLoaded(true);
   }, []);
 
-  // Save cart to localStorage
   useEffect(() => {
     if (isLoaded) {
       localStorage.setItem('wc_cart', JSON.stringify(cart));
@@ -29,31 +37,43 @@ export function CartProvider({ children }) {
   }, [cart, isLoaded]);
 
   const addToCart = (product, quantity = 1) => {
+    const normalized = {
+      ...product,
+      product_id: product.product_id ?? product.id,
+      purchase_type: product.purchase_type === 'unit' ? 'unit' : 'pack',
+    };
+    const key = getCartKey(normalized);
+    normalized.cartKey = key;
+
     setCart((prev) => {
-      const existing = prev.find((item) => item.id === product.id);
+      const existing = prev.find((item) => getCartKey(item) === key);
       if (existing) {
         return prev.map((item) =>
-          item.id === product.id
+          getCartKey(item) === key
             ? { ...item, quantity: item.quantity + quantity }
             : item
         );
       }
-      return [...prev, { ...product, quantity }];
+      return [...prev, { ...normalized, quantity }];
     });
   };
 
-  const removeFromCart = (productId) => {
-    setCart((prev) => prev.filter((item) => item.id !== productId));
+  const removeFromCart = (cartKeyOrId) => {
+    setCart((prev) =>
+      prev.filter((item) => getCartKey(item) !== cartKeyOrId && item.id !== cartKeyOrId)
+    );
   };
 
-  const updateQuantity = (productId, quantity) => {
+  const updateQuantity = (cartKeyOrId, quantity) => {
     if (quantity <= 0) {
-      removeFromCart(productId);
+      removeFromCart(cartKeyOrId);
       return;
     }
     setCart((prev) =>
       prev.map((item) =>
-        item.id === productId ? { ...item, quantity } : item
+        getCartKey(item) === cartKeyOrId || item.id === cartKeyOrId
+          ? { ...item, quantity }
+          : item
       )
     );
   };

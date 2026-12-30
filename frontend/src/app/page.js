@@ -2,10 +2,38 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import {
+  FiArrowRight,
+  FiShield,
+  FiTruck,
+  FiHeadphones,
+  FiShoppingBag,
+} from 'react-icons/fi';
 import Navbar from '@/components/Navbar';
 import ProductCard from '@/components/ProductCard';
 import Footer from '@/components/Footer';
 import { apiFetch } from '@/lib/api';
+import { FEATURED_CATEGORIES } from '@/lib/categories';
+
+function SnowflakeIcon({ className }) {
+  return (
+    <svg
+      width="42"
+      height="42"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" />
+      <path d="M12 2l-2 2.5M12 2l2 2.5M12 22l-2-2.5M12 22l2-2.5M2 12l2.5-2M2 12l2.5 2M22 12l-2.5-2M22 12l-2.5 2" />
+    </svg>
+  );
+}
 
 export default function HomePage() {
   const [products, setProducts] = useState([]);
@@ -13,7 +41,7 @@ export default function HomePage() {
 
   useEffect(() => {
     apiFetch('/products')
-      .then((data) => setProducts(data.slice(0, 4)))
+      .then((data) => setProducts(Array.isArray(data) ? data.slice(0, 4) : []))
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -22,120 +50,154 @@ export default function HomePage() {
     <>
       <Navbar />
 
-      {/* Hero Section */}
-      <section className="hero">
-        <div className="hero-content animate-fade-in-up">
-          <span className="hero-badge">✦ Premium Provisions</span>
-          <h1>Good Provisions. Simple Shopping</h1>
-          <p>
-            Quality groceries, household essentials, and everyday provisions 
-            delivered to your doorstep. Stock up on everything you need.
-          </p>
-          <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link href="/products" className="btn btn-primary btn-lg">
-              Shop Now
-            </Link>
-            <Link href="/products" className="btn btn-secondary btn-lg">
-              Browse Provisions
-            </Link>
+      <main>
+        {/* Hero Banner */}
+        <section className="hero-banner">
+          <div className="hero-banner-inner">
+            <div className="hero-banner-copy animate-fade-in-up">
+              <h1>Good Food For Every Kitchen</h1>
+              <p>Fresh foodstuffs and frozen foods delivered to your door.</p>
+              <Link href="/products" id="hero-shop-now" className="hero-cta-btn">
+                Shop Now <FiArrowRight size={18} />
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Featured Products */}
-      <section className="container" style={{ paddingBottom: '4rem' }}>
-        <h2 className="section-title">Popular Provisions</h2>
-        {loading ? (
-          <div className="spinner" />
-        ) : (
-          <div className="product-grid">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
+        {/* Circular Categories Strip */}
+        <section className="categories-strip-section" aria-label="Shop by category">
+          <div className="container">
+            <div className="categories-strip">
+              {FEATURED_CATEGORIES.map((category) => (
+                <Link
+                  key={category.slug}
+                  href={`/products?category=${encodeURIComponent(category.slug)}`}
+                  className="category-circle-item"
+                >
+                  <span className="category-circle-img-wrap">
+                    <img
+                      src={category.image}
+                      alt={category.name}
+                      className="category-circle-img"
+                    />
+                  </span>
+                  <span className="category-circle-label">{category.name}</span>
+                </Link>
+              ))}
+            </div>
           </div>
-        )}
-        <div style={{ textAlign: 'center', marginTop: '2rem' }}>
-          <Link href="/products" className="btn btn-secondary">
-            View All Products →
-          </Link>
-        </div>
-      </section>
+        </section>
 
-      {/* Categories Section */}
-      <section className="container" style={{ paddingBottom: '4rem' }}>
-        <h2 className="section-title">Shop by Category</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1.5rem' }}>
-          {[
-            { name: 'Rice', image: '/rice.jpg' },
-            { name: 'Cooking Oil', image: '/oil.jpg' },
-            { name: 'Noodles & Pasta', image: '/pasta.jpg' },
-            { name: 'Sugar & Sweeteners', image: '/sugar.jpg' },
-            { name: 'Dairy & Beverages', image: '/diary.jpg' },
-            { name: 'Household & Cleaning', image: '/household.jpg' },
-            { name: 'Seasoning & Spices', image: '/spice.jpg' },
-            { name: 'Canned & Packaged Foods', image: '/cannedfood.jpg' },
-            { name: 'Flour & Baking', image: '/floor.png' },
-            { name: 'Toiletries', image: '/toiletries.jpg' },
-            { name: 'Frozen Foods', image: '/frozen.jpg' },
-          ].map((category, i) => (
-            <Link
-              key={i}
-              href={`/products?category=${encodeURIComponent(category.name)}`}
-              className="category-card animate-fade-in-up"
-              style={{ animationDelay: `${i * 0.05}s` }}
-            >
-              <div style={{ position: 'relative', width: '100%', paddingBottom: '100%', overflow: 'hidden', borderRadius: 'var(--radius-md)' }}>
-                <img
-                  src={category.image}
-                  alt={category.name}
-                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.8), transparent)', padding: '1rem 0.75rem', color: 'white' }}>
-                  <h3 style={{ fontSize: '0.95rem', fontWeight: 600, margin: 0 }}>{category.name}</h3>
+        {/* Best Sellers Section */}
+        <section className="bestsellers-section">
+          <div className="container">
+            <div className="section-header-row">
+              <h2 className="section-heading">Best Sellers</h2>
+              <Link href="/products" className="section-view-all">
+                <span className="view-all-full">View All Products</span>
+                <span className="view-all-short">View All</span>
+                <FiArrowRight size={16} />
+              </Link>
+            </div>
+
+            {loading ? (
+              <div className="product-grid" aria-busy="true">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="product-skeleton">
+                    <div className="skeleton-box skeleton-img" />
+                    <div className="skeleton-box skeleton-title" />
+                    <div className="skeleton-box skeleton-price" />
+                    <div className="skeleton-box skeleton-btn" />
+                  </div>
+                ))}
+              </div>
+            ) : products.length === 0 ? (
+              <div className="empty-state">
+                <h3>Fresh stock coming soon</h3>
+                <p>Check back shortly or browse our categories above.</p>
+              </div>
+            ) : (
+              <div className="product-grid">
+                {products.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Fill Your Freezer Promo Banner */}
+        <section className="freezer-banner-section">
+          <div className="container">
+            <div className="freezer-banner">
+              <img
+                src="/images/freezer-packs.jpg"
+                alt="Assorted quality frozen food packs"
+                className="freezer-banner-bg"
+              />
+              <SnowflakeIcon className="freezer-snowflake freezer-snowflake-left" />
+              <div className="freezer-banner-content">
+                <div className="freezer-banner-text">
+                  <h2>Fill Your Freezer</h2>
+                  <p>with quality frozen foods</p>
+                </div>
+                <Link
+                  href="/products?category=Frozen%20Foods"
+                  id="promo-shop-frozen"
+                  className="freezer-cta-btn"
+                >
+                  Shop Frozen <FiArrowRight size={16} />
+                </Link>
+              </div>
+              <SnowflakeIcon className="freezer-snowflake freezer-snowflake-right" />
+            </div>
+          </div>
+        </section>
+
+        {/* Trust Strip */}
+        <section className="trust-strip-section" aria-label="Why shop with us">
+          <div className="container">
+            <div className="trust-strip-grid">
+              <div className="trust-item">
+                <span className="trust-icon">
+                  <FiShield />
+                </span>
+                <div className="trust-text">
+                  <strong>Secure</strong>
+                  <span>Payments</span>
                 </div>
               </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Value Props */}
-      <section
-        style={{
-          background: 'var(--color-bg-secondary)',
-          borderTop: '1px solid var(--color-border)',
-          borderBottom: '1px solid var(--color-border)',
-          padding: '4rem 0',
-        }}
-      >
-        <div className="container">
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '2rem',
-              textAlign: 'center',
-            }}
-          >
-            {[
-              { icon: '🚚', title: 'Fast Delivery', desc: 'Quick doorstep delivery on all provision orders' },
-              { icon: '🛒', title: 'Fresh & Quality', desc: 'Only the freshest groceries and trusted brands' },
-              { icon: '🔒', title: 'Secure Checkout', desc: 'Your payment information is always safe' },
-              { icon: '💰', title: 'Best Prices', desc: 'Competitive prices on all your everyday essentials' },
-            ].map((item, i) => (
-              <div key={i} style={{ padding: '1.5rem' }}>
-                <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>{item.icon}</div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '0.5rem' }}>
-                  {item.title}
-                </h3>
-                <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
-                  {item.desc}
-                </p>
+              <div className="trust-item">
+                <span className="trust-icon">
+                  <FiTruck />
+                </span>
+                <div className="trust-text">
+                  <strong>Fast Delivery</strong>
+                  <span>Across Ghana</span>
+                </div>
               </div>
-            ))}
+              <div className="trust-item">
+                <span className="trust-icon">
+                  <FiHeadphones />
+                </span>
+                <div className="trust-text">
+                  <strong>Reliable</strong>
+                  <span>Support</span>
+                </div>
+              </div>
+              <div className="trust-item">
+                <span className="trust-icon">
+                  <FiShoppingBag />
+                </span>
+                <div className="trust-text">
+                  <strong>Guest Checkout</strong>
+                  <span>No Account Needed</span>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       <Footer />
     </>

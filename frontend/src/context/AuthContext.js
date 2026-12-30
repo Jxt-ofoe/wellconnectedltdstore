@@ -1,50 +1,57 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { apiFetch } from '@/lib/api';
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const router = useRouter();
 
-  useEffect(() => {
-    const savedToken = localStorage.getItem('admin_token');
-    const savedUser = localStorage.getItem('admin_user');
-    if (savedToken && savedUser) {
-      setToken(savedToken);
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch (e) {
-        localStorage.removeItem('admin_token');
-        localStorage.removeItem('admin_user');
-      }
+  const refreshSession = useCallback(async () => {
+    try {
+      const data = await apiFetch('/admin/me');
+      setUser(data?.user || null);
+    } catch {
+      setUser(null);
+    } finally {
+      setIsLoaded(true);
     }
-    setIsLoaded(true);
   }, []);
 
-  const login = (tokenValue, userData) => {
-    setToken(tokenValue);
+  useEffect(() => {
+    // Purge legacy localStorage admin credentials if present
+    try {
+      localStorage.removeItem('admin_token');
+      localStorage.removeItem('admin_user');
+    } catch {
+      // Ignore storage access restrictions
+    }
+    refreshSession();
+  }, [refreshSession]);
+
+  const login = (userData) => {
     setUser(userData);
-    localStorage.setItem('admin_token', tokenValue);
-    localStorage.setItem('admin_user', JSON.stringify(userData));
+    setIsLoaded(true);
   };
 
-  const logout = () => {
-    setToken(null);
+  const logout = async () => {
+    try {
+      await apiFetch('/admin/logout', { method: 'POST' });
+    } catch {
+      // Ignore network error during logout cleanup
+    }
     setUser(null);
-    localStorage.removeItem('admin_token');
-    localStorage.removeItem('admin_user');
     router.push('/admin/login');
   };
 
-  const isAuthenticated = !!token;
+  const isAuthenticated = !!user && user.role === 'admin';
 
   return (
-    <AuthContext.Provider value={{ token, user, isAuthenticated, isLoaded, login, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated, isLoaded, login, logout, refreshSession }}>
       {children}
     </AuthContext.Provider>
   );

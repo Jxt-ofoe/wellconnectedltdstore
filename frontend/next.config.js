@@ -1,4 +1,10 @@
 /** @type {import('next').NextConfig} */
+const isProd = process.env.NODE_ENV === 'production';
+
+const scriptSrc = isProd
+  ? "script-src 'self' 'unsafe-inline' https://js.paystack.co"
+  : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.paystack.co";
+
 const securityHeaders = [
   {
     key: 'Strict-Transport-Security',
@@ -14,7 +20,7 @@ const securityHeaders = [
   },
   {
     key: 'X-XSS-Protection',
-    value: '1; mode=block',
+    value: '0',
   },
   {
     key: 'Referrer-Policy',
@@ -28,18 +34,23 @@ const securityHeaders = [
     key: 'Content-Security-Policy',
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.paystack.co",
+      scriptSrc,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: https: blob:",
       "frame-src https://checkout.paystack.com https://js.paystack.co",
-      "connect-src 'self' https://api.paystack.co https://*.turso.io https://*.libsql.io",
+      "connect-src 'self' https://api.paystack.co",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+      "form-action 'self'",
     ].join('; '),
   },
 ];
 
 const nextConfig = {
-  serverExternalPackages: ['@libsql/client', 'express', 'express-rate-limit', 'express-validator'],
+  serverExternalPackages: ['@libsql/client'],
+  poweredByHeader: false,
   async headers() {
     return [
       {
