@@ -1,5 +1,22 @@
 const { db } = require('../db');
 
+function validateImageUrl(url) {
+  if (!url) return '';
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim().slice(0, 500);
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//') || trimmed.includes('..')) return null;
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 const getAllProducts = async (req, res) => {
   try {
     const result = await db.execute('SELECT * FROM products ORDER BY id DESC');
@@ -12,7 +29,10 @@ const getAllProducts = async (req, res) => {
 
 const getProductById = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid product ID.' });
+    }
     const result = await db.execute({
       sql: 'SELECT * FROM products WHERE id = ?',
       args: [id],
@@ -33,23 +53,43 @@ const createProduct = async (req, res) => {
   try {
     const { name, price, description, image, stock, category, pack_size, unit_price, sell_individually } = req.body;
 
-    // Validation
-    if (!name || name.trim() === '') {
+    if (!name || typeof name !== 'string' || name.trim() === '') {
       return res.status(400).json({ error: 'Product name is required' });
     }
-    if (price < 0) {
+    const numPrice = Number(price);
+    if (!Number.isFinite(numPrice) || numPrice < 0) {
       return res.status(400).json({ error: 'Price must be non-negative' });
     }
-    if (stock < 0) {
-      return res.status(400).json({ error: 'Stock must be non-negative' });
+    const numStock = Number(stock ?? 0);
+    if (!Number.isInteger(numStock) || numStock < 0) {
+      return res.status(400).json({ error: 'Stock must be a non-negative integer' });
     }
-    if (sell_individually && pack_size > 1 && !unit_price) {
+    const numPackSize = Math.max(1, parseInt(pack_size, 10) || 1);
+    const numUnitPrice = unit_price !== '' && unit_price !== null && unit_price !== undefined ? Number(unit_price) : null;
+    if (numUnitPrice !== null && (!Number.isFinite(numUnitPrice) || numUnitPrice < 0)) {
+      return res.status(400).json({ error: 'Unit price must be non-negative' });
+    }
+    if (sell_individually && numPackSize > 1 && !numUnitPrice) {
       return res.status(400).json({ error: 'Unit price is required when selling individually' });
+    }
+    const safeImage = validateImageUrl(image || '');
+    if (safeImage === null) {
+      return res.status(400).json({ error: 'Image URL must be a relative path (/...) or an https:// URL.' });
     }
 
     const result = await db.execute({
       sql: 'INSERT INTO products (name, price, description, image, stock, category, pack_size, unit_price, sell_individually) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      args: [name, price, description || '', image || '', stock || 0, category || '', pack_size || 1, unit_price || null, sell_individually ? 1 : 0],
+      args: [
+        name.trim().slice(0, 200),
+        numPrice,
+        String(description || '').slice(0, 1000),
+        safeImage,
+        numStock,
+        String(category || '').slice(0, 100),
+        numPackSize,
+        numUnitPrice,
+        sell_individually ? 1 : 0,
+      ],
     });
 
     res.status(201).json({
@@ -64,26 +104,38 @@ const createProduct = async (req, res) => {
 
 const updateProduct = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid product ID.' });
+    }
     const { name, price, description, image, stock, category, pack_size, unit_price, sell_individually } = req.body;
 
-    // Validation
-    if (!name || name.trim() === '') {
+    if (!name || typeof name !== 'string' || name.trim() === '') {
       return res.status(400).json({ error: 'Product name is required' });
     }
-    if (price < 0) {
+    const numPrice = Number(price);
+    if (!Number.isFinite(numPrice) || numPrice < 0) {
       return res.status(400).json({ error: 'Price must be non-negative' });
     }
-    if (stock < 0) {
-      return res.status(400).json({ error: 'Stock must be non-negative' });
+    const numStock = Number(stock ?? 0);
+    if (!Number.isInteger(numStock) || numStock < 0) {
+      return res.status(400).json({ error: 'Stock must be a non-negative integer' });
     }
-    if (sell_individually && pack_size > 1 && !unit_price) {
+    const numPackSize = Math.max(1, parseInt(pack_size, 10) || 1);
+    const numUnitPrice = unit_price !== '' && unit_price !== null && unit_price !== undefined ? Number(unit_price) : null;
+    if (numUnitPrice !== null && (!Number.isFinite(numUnitPrice) || numUnitPrice < 0)) {
+      return res.status(400).json({ error: 'Unit price must be non-negative' });
+    }
+    if (sell_individually && numPackSize > 1 && !numUnitPrice) {
       return res.status(400).json({ error: 'Unit price is required when selling individually' });
     }
+    const safeImage = validateImageUrl(image || '');
+    if (safeImage === null) {
+      return res.status(400).json({ error: 'Image URL must be a relative path (/...) or an https:// URL.' });
+    }
 
-    // Check if product exists
     const existing = await db.execute({
-      sql: 'SELECT * FROM products WHERE id = ?',
+      sql: 'SELECT id FROM products WHERE id = ?',
       args: [id],
     });
 
@@ -93,7 +145,18 @@ const updateProduct = async (req, res) => {
 
     await db.execute({
       sql: 'UPDATE products SET name = ?, price = ?, description = ?, image = ?, stock = ?, category = ?, pack_size = ?, unit_price = ?, sell_individually = ? WHERE id = ?',
-      args: [name, price, description || '', image || '', stock || 0, category || '', pack_size || 1, unit_price || null, sell_individually ? 1 : 0, id],
+      args: [
+        name.trim().slice(0, 200),
+        numPrice,
+        String(description || '').slice(0, 1000),
+        safeImage,
+        numStock,
+        String(category || '').slice(0, 100),
+        numPackSize,
+        numUnitPrice,
+        sell_individually ? 1 : 0,
+        id,
+      ],
     });
 
     res.json({ message: 'Product updated successfully' });
@@ -105,10 +168,13 @@ const updateProduct = async (req, res) => {
 
 const deleteProduct = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid product ID.' });
+    }
 
     const existing = await db.execute({
-      sql: 'SELECT * FROM products WHERE id = ?',
+      sql: 'SELECT id FROM products WHERE id = ?',
       args: [id],
     });
 
