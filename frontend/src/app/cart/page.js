@@ -4,10 +4,11 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useCart } from '@/context/CartContext';
+import toast from 'react-hot-toast';
 import { FiMinus, FiPlus, FiTrash2, FiShoppingBag } from 'react-icons/fi';
 
 export default function CartPage() {
-  const { cart, updateQuantity, removeFromCart, cartTotal, cartCount } = useCart();
+  const { cart, updateQuantity, removeFromCart, clearCart, cartTotal, cartCount } = useCart();
 
   if (cart.length === 0) {
     return (
@@ -32,9 +33,22 @@ export default function CartPage() {
     <>
       <Navbar />
       <div className="page container">
-        <div className="page-header">
-          <h1>Shopping Cart</h1>
-          <p>{cartCount} item{cartCount !== 1 ? 's' : ''} in your cart</p>
+        <div className="page-header cart-page-header">
+          <div>
+            <h1>Shopping Cart</h1>
+            <p>{cartCount} item{cartCount !== 1 ? 's' : ''} in your cart</p>
+          </div>
+          <button
+            type="button"
+            id="clear-cart-btn"
+            className="btn btn-danger btn-sm"
+            onClick={() => {
+              clearCart();
+              toast.success('Cart cleared');
+            }}
+          >
+            <FiTrash2 /> Clear Cart
+          </button>
         </div>
 
         <div className="checkout-layout">
@@ -42,7 +56,7 @@ export default function CartPage() {
             {cart.map((item) => (
               <div key={item.id} className="cart-item animate-fade-in">
                 <img
-                  src={item.image || '/placeholder.jpg'}
+                  src={item.image || '/images/cat-foodstuffs.jpg'}
                   alt={item.name}
                   className="cart-item-image"
                 />
@@ -52,29 +66,37 @@ export default function CartPage() {
                     GHS {Number(item.price).toFixed(2)}
                   </div>
                 </div>
-                <div className="cart-item-controls">
+                <div className="cart-item-actions">
+                  <div className="cart-item-controls">
+                    <button
+                      type="button"
+                      className="qty-btn"
+                      aria-label={`Decrease quantity of ${item.name}`}
+                      onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                    >
+                      <FiMinus />
+                    </button>
+                    <span style={{ minWidth: '2rem', textAlign: 'center', fontWeight: 600 }}>
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      className="qty-btn"
+                      aria-label={`Increase quantity of ${item.name}`}
+                      onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                    >
+                      <FiPlus />
+                    </button>
+                  </div>
                   <button
-                    className="qty-btn"
-                    onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    aria-label={`Remove ${item.name}`}
+                    onClick={() => removeFromCart(item.id)}
                   >
-                    <FiMinus />
-                  </button>
-                  <span style={{ minWidth: '2rem', textAlign: 'center', fontWeight: 600 }}>
-                    {item.quantity}
-                  </span>
-                  <button
-                    className="qty-btn"
-                    onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                  >
-                    <FiPlus />
+                    <FiTrash2 />
                   </button>
                 </div>
-                <button
-                  className="btn btn-danger btn-sm"
-                  onClick={() => removeFromCart(item.id)}
-                >
-                  <FiTrash2 />
-                </button>
               </div>
             ))}
           </div>
