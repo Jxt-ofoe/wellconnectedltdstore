@@ -1,18 +1,34 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
 
 export default function ChangePasswordPage() {
   const router = useRouter();
+  const { isAuthenticated, isLoaded } = useAuth();
   const [form, setForm] = useState({
     currentPassword: '',
     newPassword: '',
     confirmPassword: '',
   });
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (isLoaded && !isAuthenticated) {
+      router.push('/admin/login');
+    }
+  }, [isLoaded, isAuthenticated, router]);
+
+  if (!isLoaded || !isAuthenticated) {
+    return (
+      <div className="loading-page" style={{ minHeight: '100vh' }}>
+        <div className="spinner" />
+      </div>
+    );
+  }
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -26,8 +42,8 @@ export default function ChangePasswordPage() {
       return;
     }
 
-    if (form.newPassword.length < 6) {
-      toast.error('Password must be at least 6 characters');
+    if (form.newPassword.length < 12) {
+      toast.error('Password must be at least 12 characters');
       return;
     }
 
@@ -41,12 +57,12 @@ export default function ChangePasswordPage() {
         }),
       });
 
-      toast.success('Password changed successfully!');
+      toast.success('Password changed successfully! All older sessions have been signed out.');
       setForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      
+
       setTimeout(() => {
         router.push('/admin/dashboard');
-      }, 2000);
+      }, 1500);
     } catch (error) {
       toast.error(error.message || 'Failed to change password');
     } finally {
@@ -62,15 +78,15 @@ export default function ChangePasswordPage() {
       </div>
 
       <div style={{ maxWidth: '500px', margin: '0 auto' }}>
-        <div style={{ 
-          padding: '1.5rem', 
-          background: 'rgba(212, 175, 55, 0.1)', 
-          borderRadius: 'var(--radius-md)', 
-          border: '1px solid var(--color-gold)',
-          marginBottom: '2rem'
+        <div style={{
+          padding: '1.25rem 1.5rem',
+          background: 'var(--color-primary-muted)',
+          borderRadius: 'var(--radius-md)',
+          border: '1px solid var(--color-border-gold)',
+          marginBottom: '2rem',
         }}>
-          <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--color-gold)' }}>
-            ⚠️ <strong>Security Notice:</strong> Change the default password immediately.
+          <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-primary-dark)' }}>
+            <strong>Security Notice:</strong> Use a unique password of at least 12 characters. Changing your password immediately invalidates older sessions.
           </p>
         </div>
 
@@ -84,6 +100,7 @@ export default function ChangePasswordPage() {
               placeholder="Enter current password"
               value={form.currentPassword}
               onChange={handleChange}
+              autoComplete="current-password"
               required
             />
           </div>
@@ -94,11 +111,12 @@ export default function ChangePasswordPage() {
               type="password"
               name="newPassword"
               className="form-input"
-              placeholder="Enter new password (min 6 characters)"
+              placeholder="Enter new password (min 12 characters)"
               value={form.newPassword}
               onChange={handleChange}
+              autoComplete="new-password"
               required
-              minLength={6}
+              minLength={12}
             />
           </div>
 
@@ -111,8 +129,9 @@ export default function ChangePasswordPage() {
               placeholder="Confirm new password"
               value={form.confirmPassword}
               onChange={handleChange}
+              autoComplete="new-password"
               required
-              minLength={6}
+              minLength={12}
             />
           </div>
 

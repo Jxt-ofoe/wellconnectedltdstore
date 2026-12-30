@@ -53,58 +53,61 @@ export default function CartPage() {
 
         <div className="checkout-layout">
           <div>
-            {cart.map((item) => (
-              <div key={item.id} className="cart-item animate-fade-in">
-                <img
-                  src={item.image || '/images/cat-foodstuffs.jpg'}
-                  alt={item.name}
-                  className="cart-item-image"
-                />
-                <div className="cart-item-info">
-                  <div className="cart-item-name">{item.name}</div>
-                  <div className="cart-item-price">
-                    GHS {Number(item.price).toFixed(2)}
+            {cart.map((item) => {
+              const itemKey = item.cartKey || `${item.product_id ?? item.id}:${item.purchase_type || 'pack'}`;
+              return (
+                <div key={itemKey} className="cart-item animate-fade-in">
+                  <img
+                    src={item.image || '/images/cat-foodstuffs.jpg'}
+                    alt={item.name}
+                    className="cart-item-image"
+                  />
+                  <div className="cart-item-info">
+                    <div className="cart-item-name">{item.name}</div>
+                    <div className="cart-item-price">
+                      GHS {Number(item.price).toFixed(2)}
+                    </div>
                   </div>
-                </div>
-                <div className="cart-item-actions">
-                  <div className="cart-item-controls">
+                  <div className="cart-item-actions">
+                    <div className="cart-item-controls">
+                      <button
+                        type="button"
+                        className="qty-btn"
+                        aria-label={`Decrease quantity of ${item.name}`}
+                        onClick={() => updateQuantity(itemKey, item.quantity - 1)}
+                      >
+                        <FiMinus />
+                      </button>
+                      <span style={{ minWidth: '2rem', textAlign: 'center', fontWeight: 600 }}>
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        className="qty-btn"
+                        aria-label={`Increase quantity of ${item.name}`}
+                        onClick={() => updateQuantity(itemKey, item.quantity + 1)}
+                      >
+                        <FiPlus />
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      className="qty-btn"
-                      aria-label={`Decrease quantity of ${item.name}`}
-                      onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                      className="btn btn-danger btn-sm"
+                      aria-label={`Remove ${item.name}`}
+                      onClick={() => removeFromCart(itemKey)}
                     >
-                      <FiMinus />
-                    </button>
-                    <span style={{ minWidth: '2rem', textAlign: 'center', fontWeight: 600 }}>
-                      {item.quantity}
-                    </span>
-                    <button
-                      type="button"
-                      className="qty-btn"
-                      aria-label={`Increase quantity of ${item.name}`}
-                      onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                    >
-                      <FiPlus />
+                      <FiTrash2 />
                     </button>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    aria-label={`Remove ${item.name}`}
-                    onClick={() => removeFromCart(item.id)}
-                  >
-                    <FiTrash2 />
-                  </button>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="cart-summary">
             <h3>Order Summary</h3>
             {cart.map((item) => (
-              <div key={item.id} className="cart-summary-row">
+              <div key={item.cartKey || `${item.product_id ?? item.id}:${item.purchase_type || 'pack'}`} className="cart-summary-row">
                 <span>{item.name} × {item.quantity}</span>
                 <span>GHS {(item.price * item.quantity).toFixed(2)}</span>
               </div>

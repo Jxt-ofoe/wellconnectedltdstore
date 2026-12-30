@@ -33,9 +33,22 @@ export default function ProductDetailPage() {
 
   const handleAddToCart = () => {
     if (product) {
-      const itemToAdd = selectedPackSize < product.pack_size && product.sell_individually
-        ? { ...product, name: `${product.name} (${selectedPackSize} ${selectedPackSize === 1 ? 'unit' : 'units'})`, price: product.unit_price * selectedPackSize, pack_size: selectedPackSize, isCustomPack: true }
-        : product;
+      const isSingleUnit = selectedPackSize < product.pack_size && product.sell_individually;
+      const itemToAdd = isSingleUnit
+        ? {
+            ...product,
+            product_id: product.id,
+            purchase_type: 'unit',
+            name: `${product.name} (${selectedPackSize} ${selectedPackSize === 1 ? 'unit' : 'units'})`,
+            price: product.unit_price * selectedPackSize,
+            pack_size: selectedPackSize,
+            isCustomPack: true,
+          }
+        : {
+            ...product,
+            product_id: product.id,
+            purchase_type: 'pack',
+          };
       addToCart(itemToAdd, quantity);
       toast.success(`${itemToAdd.name} added to cart!`);
     }
