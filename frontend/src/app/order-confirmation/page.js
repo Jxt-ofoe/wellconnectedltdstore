@@ -7,146 +7,133 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { FiCheckCircle, FiDownload } from 'react-icons/fi';
 import { apiFetch } from '@/lib/api';
+import { escapeHtml, openSafePrintWindow } from '@/lib/sanitize';
 
 function ConfirmationContent() {
   const searchParams = useSearchParams();
   const orderReference = searchParams.get('orderReference');
+  const receiptToken = searchParams.get('token');
   const total = searchParams.get('total');
   const paid = searchParams.get('paid');
   const [orderDetails, setOrderDetails] = useState(null);
 
   useEffect(() => {
-    if (orderReference && paid === 'true') {
-      // Fetch full order details for PDF
-      apiFetch('/orders')
-        .then(orders => {
-          const order = orders.find(o => o.orderReference === orderReference);
-          setOrderDetails(order);
-        })
+    if (orderReference && receiptToken && paid === 'true') {
+      apiFetch(
+        `/orders/receipt?ref=${encodeURIComponent(orderReference)}&token=${encodeURIComponent(receiptToken)}`
+      )
+        .then((order) => setOrderDetails(order))
         .catch(console.error);
     }
-  }, [orderReference, paid]);
+  }, [orderReference, receiptToken, paid]);
 
   const downloadPDF = () => {
     if (!orderDetails) return;
 
-    const printWindow = window.open('', '_blank');
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Receipt - ${orderReference}</title>
-        <style>
-          body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
-          .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #E56A13; padding-bottom: 20px; }
-          .header h1 { color: #4A210D; margin: 0; font-size: 28px; }
-          .header p { margin: 5px 0; color: #5C3A26; }
-          .info-section { margin: 20px 0; }
-          .info-row { display: flex; justify-content: space-between; margin: 8px 0; }
-          .label { font-weight: bold; color: #4A210D; }
-          .value { color: #5C3A26; }
-          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-          th { background: #FDF7EE; padding: 12px; text-align: left; border-bottom: 2px solid #E56A13; color: #4A210D; }
-          td { padding: 12px; border-bottom: 1px solid #EADBC8; }
-          .total-row { font-weight: bold; font-size: 18px; background: #FAF2E6; }
-          .footer { margin-top: 40px; text-align: center; color: #84634E; font-size: 12px; border-top: 1px solid #EADBC8; padding-top: 20px; }
-          .paid-stamp { color: #2E8B57; font-weight: bold; font-size: 24px; text-align: center; margin: 20px 0; }
-          @media print { body { padding: 20px; } }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <h1>Well Connected Store</h1>
-          <p>Good Food. Better Life.</p>
-          <p>Payment Receipt</p>
-        </div>
-        
-        <div class="paid-stamp">PAID</div>
-        
-        <div class="info-section">
-          <div class="info-row">
-            <span class="label">Order Reference:</span>
-            <span class="value">${orderReference}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">Date:</span>
-            <span class="value">${orderDetails.createdAt ? new Date(orderDetails.createdAt).toLocaleString() : new Date().toLocaleString()}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">Payment Status:</span>
-            <span class="value" style="color: #2E8B57; font-weight: bold;">PAID</span>
-          </div>
-          ${orderDetails.paymentReference ? `
-          <div class="info-row">
-            <span class="label">Payment Reference:</span>
-            <span class="value">${orderDetails.paymentReference}</span>
-          </div>
-          ` : ''}
-        </div>
-
-        <div class="info-section">
-          <h3 style="color: #E56A13; margin-bottom: 10px;">Customer Information</h3>
-          <div class="info-row">
-            <span class="label">Name:</span>
-            <span class="value">${orderDetails.customerName}</span>
-          </div>
-          ${orderDetails.email ? `
-          <div class="info-row">
-            <span class="label">Email:</span>
-            <span class="value">${orderDetails.email}</span>
-          </div>
-          ` : ''}
-          <div class="info-row">
-            <span class="label">Phone:</span>
-            <span class="value">${orderDetails.phone}</span>
-          </div>
-          <div class="info-row">
-            <span class="label">Delivery Address:</span>
-            <span class="value">${orderDetails.address}</span>
-          </div>
-        </div>
-
-        <h3 style="color: #E56A13; margin-top: 30px;">Order Items</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th>Quantity</th>
-              <th>Unit Price</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${orderDetails.items.map(item => `
-              <tr>
-                <td>${item.productName || `Product #${item.product_id}`}</td>
-                <td>${item.quantity}</td>
-                <td>GHS ${Number(item.productPrice || 0).toFixed(2)}</td>
-                <td>GHS ${(Number(item.productPrice || 0) * item.quantity).toFixed(2)}</td>
-              </tr>
-            `).join('')}
-            <tr class="total-row">
-              <td colspan="3" style="text-align: right;">TOTAL PAID:</td>
-              <td style="color: #E56A13;">GHS ${Number(total).toFixed(2)}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="footer">
-          <p>Thank you for your payment!</p>
-          <p>For inquiries, contact us at +233 50 123 4567 or support@wellconnected.com</p>
-        </div>
-
-        <script>
-          window.onload = function() {
-            window.print();
-          }
-        </script>
-      </body>
-      </html>
+    const styles = `
+      body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; color: #3E1A08; }
+      .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #E56A13; padding-bottom: 20px; }
+      .header h1 { color: #4A210D; margin: 0; font-size: 28px; }
+      .header p { margin: 5px 0; color: #5C3A26; }
+      .info-section { margin: 20px 0; }
+      .info-row { display: flex; justify-content: space-between; margin: 8px 0; gap: 16px; }
+      .label { font-weight: bold; color: #4A210D; }
+      .value { color: #5C3A26; }
+      table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+      th { background: #FDF7EE; padding: 12px; text-align: left; border-bottom: 2px solid #E56A13; color: #4A210D; }
+      td { padding: 12px; border-bottom: 1px solid #EADBC8; }
+      .total-row { font-weight: bold; font-size: 18px; background: #FAF2E6; }
+      .footer { margin-top: 40px; text-align: center; color: #84634E; font-size: 12px; border-top: 1px solid #EADBC8; padding-top: 20px; }
+      .paid-stamp { color: #2E8B57; font-weight: bold; font-size: 24px; text-align: center; margin: 20px 0; }
+      @media print { body { padding: 20px; } }
     `;
-    printWindow.document.write(html);
-    printWindow.document.close();
+
+    const items = Array.isArray(orderDetails.items) ? orderDetails.items : [];
+    const itemRows = items
+      .map((item) => {
+        const unitPrice = Number(item.unit_price ?? item.productPrice ?? 0);
+        const qty = Number(item.quantity || 0);
+        return `
+          <tr>
+            <td>${escapeHtml(item.productName || `Product #${item.product_id}`)}</td>
+            <td>${escapeHtml(qty)}</td>
+            <td>GHS ${escapeHtml(unitPrice.toFixed(2))}</td>
+            <td>GHS ${escapeHtml((unitPrice * qty).toFixed(2))}</td>
+          </tr>`;
+      })
+      .join('');
+
+    const bodyMarkup = `
+      <div class="header">
+        <h1>Well Connected Store</h1>
+        <p>Good Food. Better Life.</p>
+        <p>Payment Receipt</p>
+      </div>
+      <div class="paid-stamp">PAID</div>
+      <div class="info-section">
+        <div class="info-row">
+          <span class="label">Order Reference:</span>
+          <span class="value">${escapeHtml(orderDetails.orderReference || orderReference)}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Date:</span>
+          <span class="value">${escapeHtml(orderDetails.createdAt ? new Date(orderDetails.createdAt).toLocaleString() : new Date().toLocaleString())}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Payment Status:</span>
+          <span class="value" style="color: #2E8B57; font-weight: bold;">PAID</span>
+        </div>
+        ${orderDetails.paymentReference ? `
+        <div class="info-row">
+          <span class="label">Payment Reference:</span>
+          <span class="value">${escapeHtml(orderDetails.paymentReference)}</span>
+        </div>` : ''}
+      </div>
+      <div class="info-section">
+        <h3 style="color: #E56A13; margin-bottom: 10px;">Customer Information</h3>
+        <div class="info-row">
+          <span class="label">Name:</span>
+          <span class="value">${escapeHtml(orderDetails.customerName)}</span>
+        </div>
+        ${orderDetails.email ? `
+        <div class="info-row">
+          <span class="label">Email:</span>
+          <span class="value">${escapeHtml(orderDetails.email)}</span>
+        </div>` : ''}
+        <div class="info-row">
+          <span class="label">Phone:</span>
+          <span class="value">${escapeHtml(orderDetails.phone)}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Delivery Address:</span>
+          <span class="value">${escapeHtml(orderDetails.address)}</span>
+        </div>
+      </div>
+      <h3 style="color: #E56A13; margin-top: 30px;">Order Items</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Quantity</th>
+            <th>Unit Price</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemRows}
+          <tr class="total-row">
+            <td colspan="3" style="text-align: right;">TOTAL PAID:</td>
+            <td style="color: #E56A13;">GHS ${escapeHtml(Number(orderDetails.totalPrice ?? total ?? 0).toFixed(2))}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="footer">
+        <p>Thank you for your payment!</p>
+        <p>For inquiries, contact us at +233 50 123 4567 or support@wellconnected.com</p>
+      </div>
+    `;
+
+    openSafePrintWindow(`Receipt - ${orderDetails.orderReference || orderReference}`, styles, bodyMarkup);
   };
 
   return (
@@ -175,15 +162,15 @@ function ConfirmationContent() {
           <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-gold)', fontFamily: 'monospace' }}>
             {orderReference}
           </div>
-          {total && (
+          {(orderDetails?.totalPrice ?? total) && (
             <div style={{ marginTop: '0.5rem', color: 'var(--color-text-secondary)' }}>
-              Total: GHS {Number(total).toFixed(2)}
+              Total: GHS {Number(orderDetails?.totalPrice ?? total).toFixed(2)}
             </div>
           )}
           {paid === 'true' && (
             <div style={{ marginTop: '1rem' }}>
               <div style={{ color: 'var(--color-success)', fontWeight: 600, marginBottom: '0.5rem' }}>
-                ✅ Payment Confirmed
+                Payment Confirmed
               </div>
               <button
                 className="btn btn-primary"

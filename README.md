@@ -36,7 +36,7 @@ npm run dev
 **Default admin credentials:**
 
 - Email: `admin@wellconnected.com`
-- Password: `admin123`
+- Password: `<set-via-SEED_ADMIN_PASSWORD>`
 
 ### 2. Frontend Setup
 

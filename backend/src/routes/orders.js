@@ -1,6 +1,6 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { createOrder, getAllOrders, updateOrderStatus, deleteOrder, confirmPayment } = require('../controllers/orderController');
+const { createOrder, getAllOrders, getOrderReceipt, updateOrderStatus, deleteOrder, confirmPayment } = require('../controllers/orderController');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const { validateOrder, validateOrderStatus } = require('../middleware/validate');
 
@@ -24,6 +24,7 @@ const paymentLimiter = rateLimit({
 });
 
 // Public routes
+router.get('/receipt', paymentLimiter, getOrderReceipt);
 router.post('/', orderLimiter, validateOrder, createOrder);
 router.post('/:id/confirm-payment', paymentLimiter, confirmPayment);
 

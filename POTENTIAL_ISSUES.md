@@ -297,7 +297,7 @@ app.use((req, res, next) => {
 ---
 
 ### 20. **No Admin Password Change**
-**Problem:** Default admin password (`admin123`) can't be changed via UI.
+**Problem:** Default admin password (`<set-via-SEED_ADMIN_PASSWORD>`) can't be changed via UI.
 
 **Fix:** Add password change endpoint
 

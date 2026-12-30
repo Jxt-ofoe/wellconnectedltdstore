@@ -5,15 +5,23 @@ const { db, initDB } = require('./db');
 async function seed() {
   await initDB();
 
-  // Create admin user
-  const hashedPassword = await bcrypt.hash('admin123', 10);
-  
+  // Create admin user from environment variables (no hardcoded default password)
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@wellconnected.com').trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+
+  if (!adminPassword || adminPassword.length < 12) {
+    console.error('❌ SEED_ADMIN_PASSWORD must be set and at least 12 characters long.');
+    process.exit(1);
+  }
+
+  const hashedPassword = await bcrypt.hash(adminPassword, 12);
+
   try {
     await db.execute({
-      sql: 'INSERT OR IGNORE INTO users (email, password, role) VALUES (?, ?, ?)',
-      args: ['admin@wellconnected.com', hashedPassword, 'admin'],
+      sql: 'INSERT OR IGNORE INTO users (email, password, role, token_version) VALUES (?, ?, ?, ?)',
+      args: [adminEmail, hashedPassword, 'admin', 0],
     });
-    console.log('✅ Admin user created (admin@wellconnected.com / admin123)');
+    console.log(`✅ Admin user ensured for ${adminEmail}`);
   } catch (error) {
     console.log('Admin user already exists or error:', error.message);
   }

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { escapeHtml, openSafePrintWindow } from '@/lib/sanitize';
 import { FiBox, FiShoppingCart, FiDollarSign, FiClock, FiDownload, FiKey } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 
@@ -26,12 +27,15 @@ export default function DashboardPage() {
           apiFetch('/orders'),
         ]);
 
-        setOrders(ordersData);
+        const safeOrders = Array.isArray(ordersData) ? ordersData : [];
+        const safeProducts = Array.isArray(products) ? products : [];
+
+        setOrders(safeOrders);
         setStats({
-          totalProducts: products.length,
-          totalOrders: ordersData.length,
-          totalRevenue: ordersData.reduce((sum, o) => sum + (Number(o.totalPrice) || 0), 0),
-          pendingOrders: ordersData.filter((o) => o.status === 'pending').length,
+          totalProducts: safeProducts.length,
+          totalOrders: safeOrders.length,
+          totalRevenue: safeOrders.reduce((sum, o) => sum + (Number(o.totalPrice) || 0), 0),
+          pendingOrders: safeOrders.filter((o) => o.status === 'pending').length,
         });
       } catch (error) {
         console.error('Failed to fetch stats:', error);
@@ -43,7 +47,7 @@ export default function DashboardPage() {
   }, []);
 
   const generateDailySalesReport = () => {
-    const selectedOrders = orders.filter(order => {
+    const selectedOrders = orders.filter((order) => {
       if (!order.createdAt) return false;
       const orderDate = new Date(order.createdAt).toISOString().split('T')[0];
       return orderDate === selectedDate;
@@ -54,107 +58,101 @@ export default function DashboardPage() {
       return;
     }
 
-    const totalSales = selectedOrders.reduce((sum, o) => sum + Number(o.totalPrice), 0);
-    const paidOrders = selectedOrders.filter(o => o.status === 'paid' || o.status === 'delivered');
-    const paidSales = paidOrders.reduce((sum, o) => sum + Number(o.totalPrice), 0);
+    const totalSales = selectedOrders.reduce((sum, o) => sum + Number(o.totalPrice || 0), 0);
+    const paidOrders = selectedOrders.filter((o) => o.status === 'paid' || o.status === 'delivered');
+    const paidSales = paidOrders.reduce((sum, o) => sum + Number(o.totalPrice || 0), 0);
 
-    const printWindow = window.open('', '_blank');
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Daily Sales Report - ${selectedDate}</title>
-        <style>
-          body { font-family: Arial, sans-serif; padding: 40px; max-width: 1000px; margin: 0 auto; }
-          .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #d4a843; padding-bottom: 20px; }
-          .header h1 { color: #d4a843; margin: 0; font-size: 32px; }
-          .header p { margin: 5px 0; color: #666; font-size: 18px; }
-          .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 30px 0; }
-          .summary-card { background: #f9f9f9; padding: 20px; border-radius: 8px; text-align: center; border: 2px solid #eee; }
-          .summary-card .label { font-size: 14px; color: #666; text-transform: uppercase; margin-bottom: 10px; }
-          .summary-card .value { font-size: 28px; font-weight: bold; color: #d4a843; }
-          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-          th { background: #f5f5f5; padding: 12px; text-align: left; border-bottom: 2px solid #d4a843; font-size: 14px; }
-          td { padding: 12px; border-bottom: 1px solid #eee; font-size: 13px; }
-          .status-badge { padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
-          .status-pending { background: #fef3c7; color: #92400e; }
-          .status-paid { background: #dbeafe; color: #1e40af; }
-          .status-delivered { background: #d1fae5; color: #065f46; }
-          .footer { margin-top: 40px; text-align: center; color: #999; font-size: 12px; border-top: 2px solid #eee; padding-top: 20px; }
-          @media print { body { padding: 20px; } }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <h1>WELL CONNECTED</h1>
-          <p>Daily Sales Report</p>
-          <p style="font-size: 16px; color: #333;">${new Date(selectedDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
-        </div>
-        
-        <div class="summary">
-          <div class="summary-card">
-            <div class="label">Total Orders</div>
-            <div class="value">${selectedOrders.length}</div>
-          </div>
-          <div class="summary-card">
-            <div class="label">Total Sales</div>
-            <div class="value">GH₵${totalSales.toFixed(2)}</div>
-          </div>
-          <div class="summary-card">
-            <div class="label">Paid Sales</div>
-            <div class="value" style="color: #4ade80;">GH₵${paidSales.toFixed(2)}</div>
-          </div>
-        </div>
-
-        <h3 style="color: #d4a843; margin-top: 30px; margin-bottom: 15px;">Order Details</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Order Ref</th>
-              <th>Customer</th>
-              <th>Phone</th>
-              <th>Amount</th>
-              <th>Status</th>
-              <th>Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${selectedOrders.map(order => `
-              <tr>
-                <td style="font-family: monospace; font-weight: 600;">${order.orderReference || `#${order.id}`}</td>
-                <td>${order.customerName}</td>
-                <td>${order.phone}</td>
-                <td style="font-weight: 600; color: #d4a843;">GH₵${Number(order.totalPrice).toFixed(2)}</td>
-                <td>
-                  <span class="status-badge status-${order.status}">${order.status}</span>
-                </td>
-                <td style="color: #666;">${order.createdAt ? new Date(order.createdAt).toLocaleTimeString() : '—'}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-
-        <div class="footer">
-          <p><strong>Report Generated:</strong> ${new Date().toLocaleString()}</p>
-          <p>Well Connected - Premium Provisions Store</p>
-        </div>
-
-        <script>
-          window.onload = function() {
-            window.print();
-          }
-        </script>
-      </body>
-      </html>
+    const styles = `
+      body { font-family: Arial, sans-serif; padding: 40px; max-width: 1000px; margin: 0 auto; color: #3E1A08; }
+      .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #E56A13; padding-bottom: 20px; }
+      .header h1 { color: #4A210D; margin: 0; font-size: 32px; }
+      .header p { margin: 5px 0; color: #5C3A26; font-size: 18px; }
+      .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 30px 0; }
+      .summary-card { background: #FDF7EE; padding: 20px; border-radius: 8px; text-align: center; border: 1px solid #EADBC8; }
+      .summary-card .label { font-size: 14px; color: #84634E; text-transform: uppercase; margin-bottom: 10px; }
+      .summary-card .value { font-size: 28px; font-weight: bold; color: #E56A13; }
+      table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+      th { background: #FDF7EE; padding: 12px; text-align: left; border-bottom: 2px solid #E56A13; font-size: 14px; color: #4A210D; }
+      td { padding: 12px; border-bottom: 1px solid #EADBC8; font-size: 13px; }
+      .status-badge { padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+      .status-pending { background: #fef3c7; color: #92400e; }
+      .status-paid { background: #dbeafe; color: #1e40af; }
+      .status-delivered { background: #d1fae5; color: #065f46; }
+      .footer { margin-top: 40px; text-align: center; color: #84634E; font-size: 12px; border-top: 2px solid #EADBC8; padding-top: 20px; }
+      @media print { body { padding: 20px; } }
     `;
-    printWindow.document.write(html);
-    printWindow.document.close();
+
+    const safeDateLabel = escapeHtml(
+      new Date(selectedDate).toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    );
+
+    const rows = selectedOrders
+      .map((order) => {
+        const statusKey = ['pending', 'paid', 'delivered'].includes(order.status) ? order.status : 'pending';
+        return `
+          <tr>
+            <td style="font-family: monospace; font-weight: 600;">${escapeHtml(order.orderReference || `#${order.id}`)}</td>
+            <td>${escapeHtml(order.customerName)}</td>
+            <td>${escapeHtml(order.phone)}</td>
+            <td style="font-weight: 600; color: #E56A13;">GHS ${escapeHtml(Number(order.totalPrice || 0).toFixed(2))}</td>
+            <td><span class="status-badge status-${statusKey}">${escapeHtml(order.status)}</span></td>
+            <td style="color: #5C3A26;">${escapeHtml(order.createdAt ? new Date(order.createdAt).toLocaleTimeString() : '—')}</td>
+          </tr>`;
+      })
+      .join('');
+
+    const bodyMarkup = `
+      <div class="header">
+        <h1>Well Connected Store</h1>
+        <p>Daily Sales Report</p>
+        <p style="font-size: 16px; color: #3E1A08;">${safeDateLabel}</p>
+      </div>
+      <div class="summary">
+        <div class="summary-card">
+          <div class="label">Total Orders</div>
+          <div class="value">${escapeHtml(selectedOrders.length)}</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">Total Sales</div>
+          <div class="value">GHS ${escapeHtml(totalSales.toFixed(2))}</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">Paid Sales</div>
+          <div class="value" style="color: #2E8B57;">GHS ${escapeHtml(paidSales.toFixed(2))}</div>
+        </div>
+      </div>
+      <h3 style="color: #E56A13; margin-top: 30px; margin-bottom: 15px;">Order Details</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Order Ref</th>
+            <th>Customer</th>
+            <th>Phone</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="footer">
+        <p><strong>Report Generated:</strong> ${escapeHtml(new Date().toLocaleString())}</p>
+        <p>Well Connected Store — Good Food. Better Life.</p>
+      </div>
+    `;
+
+    openSafePrintWindow(`Daily Sales Report - ${selectedDate}`, styles, bodyMarkup);
   };
 
   const statCards = [
     { label: 'Total Products', value: stats.totalProducts, icon: <FiBox />, color: 'var(--color-gold)' },
     { label: 'Total Orders', value: stats.totalOrders, icon: <FiShoppingCart />, color: 'var(--color-info)' },
-    { label: 'Revenue', value: `GH₵${stats.totalRevenue.toFixed(2)}`, icon: <FiDollarSign />, color: 'var(--color-success)' },
+    { label: 'Revenue', value: `GHS ${stats.totalRevenue.toFixed(2)}`, icon: <FiDollarSign />, color: 'var(--color-success)' },
     { label: 'Pending Orders', value: stats.pendingOrders, icon: <FiClock />, color: 'var(--color-warning)' },
   ];
 
@@ -210,7 +208,6 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Daily Sales Report */}
       <div style={{ marginTop: '3rem', background: 'var(--color-bg-card)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-xl)' }}>
         <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', marginBottom: '1rem' }}>
           Daily Sales Report

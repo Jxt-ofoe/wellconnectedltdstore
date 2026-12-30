@@ -302,6 +302,81 @@ async function routeRequest(request, params) {
     return json({ message: 'Order deleted successfully and stock restored' });
   }
 
+  // POST /api/webhooks/paystack (HMAC-SHA512 verified server-to-server webhook)
+  if (route === 'webhooks/paystack' && method === 'POST') {
+    const paystackKey = process.env.PAYSTACK_SECRET_KEY;
+    if (!paystackKey) return json({ error: 'Payment webhook not configured' }, 500);
+
+    const crypto = require('crypto');
+    const rawBody = await request.text();
+    const signature = request.headers.get('x-paystack-signature') || '';
+    const expected = crypto.createHmac('sha512', paystackKey).update(rawBody).digest('hex');
+
+    const sigBuf = Buffer.from(signature, 'utf8');
+    const expBuf = Buffer.from(expected, 'utf8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return json({ error: 'Invalid webhook signature' }, 401);
+    }
+
+    let eventPayload;
+    try {
+      eventPayload = JSON.parse(rawBody);
+    } catch {
+      return json({ error: 'Invalid JSON payload' }, 400);
+    }
+
+    if (eventPayload?.event === 'charge.success' && eventPayload?.data) {
+      const txData = eventPayload.data;
+      const ref = typeof txData.reference === 'string' ? txData.reference.trim() : '';
+      const currency = String(txData.currency || '').toUpperCase();
+      if (!/^[A-Za-z0-9._-]{4,100}$/.test(ref) || currency !== 'GHS') {
+        return json({ received: true, ignored: true });
+      }
+
+      const metaOrderId = txData.metadata?.orderId ? Number(txData.metadata.orderId) : null;
+      const metaOrderRef = txData.metadata?.orderReference ? String(txData.metadata.orderReference) : ref;
+
+      const orderRes = metaOrderId
+        ? await db.execute({ sql: 'SELECT id, orderReference, totalPrice, status, paymentReference FROM orders WHERE id = ?', args: [metaOrderId] })
+        : await db.execute({ sql: 'SELECT id, orderReference, totalPrice, status, paymentReference FROM orders WHERE orderReference = ?', args: [metaOrderRef] });
+
+      if (orderRes.rows.length === 0) {
+        return json({ received: true, ignored: true });
+      }
+
+      const order = orderRes.rows[0];
+      if (metaOrderRef && String(order.orderReference) !== String(metaOrderRef)) {
+        return json({ received: true, ignored: true });
+      }
+      if (order.status === 'paid' && order.paymentReference === ref) {
+        return json({ received: true, duplicate: true });
+      }
+      if (order.status !== 'pending') {
+        return json({ received: true, ignored: true });
+      }
+
+      const expectedPesewas = Math.round(Number(order.totalPrice) * 100);
+      if (Math.abs(Number(txData.amount) - expectedPesewas) > 1) {
+        return json({ error: 'Webhook amount mismatch' }, 400);
+      }
+
+      const replayCheck = await db.execute({
+        sql: 'SELECT id FROM orders WHERE paymentReference = ? AND id != ?',
+        args: [ref, order.id],
+      });
+      if (replayCheck.rows.length > 0) {
+        return json({ error: 'Payment reference already used' }, 409);
+      }
+
+      await db.execute({
+        sql: "UPDATE orders SET status = 'paid', paymentReference = ? WHERE id = ? AND status = 'pending'",
+        args: [ref, order.id],
+      });
+    }
+
+    return json({ received: true });
+  }
+
   // POST /api/orders/:id/confirm-payment
   if (route.match(/^orders\/\d+\/confirm-payment$/) && method === 'POST') {
     // Rate limit: 20 payment confirmations per 15 min per IP
@@ -310,27 +385,81 @@ async function routeRequest(request, params) {
       return json({ error: 'Too many verification attempts. Please try again later.' }, 429);
     }
 
-    const id = route.split('/')[1];
+    const id = Number(route.split('/')[1]);
     const { reference } = body;
-    if (!reference || typeof reference !== 'string') return json({ error: 'Payment reference is required' }, 400);
+    if (!reference || typeof reference !== 'string') {
+      return json({ error: 'Payment reference is required' }, 400);
+    }
+    const trimmedRef = reference.trim();
+    if (!/^[A-Za-z0-9._-]{4,100}$/.test(trimmedRef)) {
+      return json({ error: 'Invalid payment reference format' }, 400);
+    }
+
     const paystackKey = process.env.PAYSTACK_SECRET_KEY;
     if (!paystackKey) return json({ error: 'Payment verification not configured' }, 500);
 
-    const cleanRef = encodeURIComponent(reference.trim());
+    const existing = await db.execute({
+      sql: 'SELECT id, orderReference, totalPrice, status, paymentReference FROM orders WHERE id = ?',
+      args: [id],
+    });
+    if (!existing.rows.length) return json({ error: 'Order not found.' }, 404);
+    const order = existing.rows[0];
+
+    if (order.status === 'paid' && order.paymentReference === trimmedRef) {
+      return json({ message: 'Payment already confirmed', verified: true });
+    }
+    if (order.status !== 'pending') {
+      return json({ error: 'Order is no longer awaiting payment' }, 409);
+    }
+
+    const replayCheck = await db.execute({
+      sql: 'SELECT id FROM orders WHERE paymentReference = ? AND id != ?',
+      args: [trimmedRef, id],
+    });
+    if (replayCheck.rows.length > 0) {
+      return json({ error: 'Payment reference has already been used.' }, 409);
+    }
+
+    const cleanRef = encodeURIComponent(trimmedRef);
     const response = await axios.get(`https://api.paystack.co/transaction/verify/${cleanRef}`, {
       headers: { Authorization: `Bearer ${paystackKey}` },
       timeout: 10000,
     });
-    if (!response.data?.data || response.data.data.status !== 'success') {
+    const txData = response.data?.data;
+    if (response.data?.status !== true || !txData || txData.status !== 'success') {
       return json({ error: 'Payment verification failed.' }, 400);
     }
-    const paidAmount = response.data.data.amount / 100;
-    const existing = await db.execute({ sql: 'SELECT id, totalPrice, status FROM orders WHERE id = ?', args: [id] });
-    if (!existing.rows.length) return json({ error: 'Order not found.' }, 404);
-    if (Math.abs(paidAmount - existing.rows[0].totalPrice) > 0.01) {
+    if (String(txData.currency || '').toUpperCase() !== 'GHS') {
+      return json({ error: 'Invalid payment currency' }, 400);
+    }
+    if (txData.metadata?.orderId !== undefined && Number(txData.metadata.orderId) !== Number(order.id)) {
+      return json({ error: 'Payment does not match this order' }, 400);
+    }
+    if (txData.metadata?.orderReference && String(txData.metadata.orderReference) !== String(order.orderReference)) {
+      return json({ error: 'Payment reference does not match this order' }, 400);
+    }
+
+    const expectedPesewas = Math.round(Number(order.totalPrice) * 100);
+    if (Math.abs(Number(txData.amount) - expectedPesewas) > 1) {
       return json({ error: 'Payment amount mismatch' }, 400);
     }
-    await db.execute({ sql: 'UPDATE orders SET status = ?, paymentReference = ? WHERE id = ?', args: ['paid', reference.trim(), id] });
+
+    let updateResult;
+    try {
+      updateResult = await db.execute({
+        sql: "UPDATE orders SET status = 'paid', paymentReference = ? WHERE id = ? AND status = 'pending'",
+        args: [trimmedRef, id],
+      });
+    } catch (err) {
+      if (String(err?.message || '').toLowerCase().includes('unique')) {
+        return json({ error: 'Payment reference has already been used.' }, 409);
+      }
+      throw err;
+    }
+
+    if (!updateResult || updateResult.rowsAffected === 0) {
+      return json({ error: 'Order is no longer awaiting payment' }, 409);
+    }
     return json({ message: 'Payment confirmed successfully', verified: true });
   }
 

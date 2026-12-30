@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -22,53 +22,10 @@ export default function CheckoutPage() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handlePaystackSuccess = (reference) => {
-    setLoading(true);
-    
-    const orderData = {
-      customerName: form.customerName,
-      phone: form.phone,
-      address: form.address,
-      email: form.email,
-      website_verification: honeypot, // Honeypot trap
-      paymentReference: reference.reference,
-      items: cart.map((item) => ({
-        product_id: item.id,
-        quantity: item.quantity,
-      })),
-    };
-
-    apiFetch('/orders', {
-      method: 'POST',
-      body: JSON.stringify(orderData),
-    })
-      .then((result) => {
-        return apiFetch(`/orders/${result.orderId}/confirm-payment`, {
-          method: 'POST',
-          body: JSON.stringify({ reference: reference.reference }),
-        }).then(() => result);
-      })
-      .then((result) => {
-        clearCart();
-        router.push(`/order-confirmation?orderReference=${result.orderReference}&total=${result.totalPrice}&paid=true`);
-      })
-      .catch((error) => {
-        toast.error(error.message || 'Failed to place order');
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  };
-
-  const handlePaystackClose = () => {
-    toast.error('Payment cancelled');
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (honeypot) {
-      // Silent drop for automated bots filling invisible fields
       return;
     }
 
@@ -77,13 +34,8 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (!paystackLoaded) {
-      toast.error('Payment system is loading, please wait...');
-      return;
-    }
-
-    if (!window.PaystackPop) {
-      toast.error('Payment system not loaded. Please refresh the page.');
+    if (!paystackLoaded || !window.PaystackPop) {
+      toast.error('Payment system is still loading. Please try again in a moment.');
       return;
     }
 
@@ -94,22 +46,67 @@ export default function CheckoutPage() {
       return;
     }
 
+    setLoading(true);
     try {
-      // Initialize Paystack payment
+      // 1. Create pending order first so the server calculates authoritative pricing and reference
+      const orderResult = await apiFetch('/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          customerName: form.customerName,
+          phone: form.phone,
+          address: form.address,
+          email: form.email,
+          website_verification: honeypot,
+          items: cart.map((item) => ({
+            product_id: item.product_id ?? item.id,
+            quantity: item.quantity,
+            purchase_type: item.purchase_type === 'unit' ? 'unit' : 'pack',
+          })),
+        }),
+      });
+
+      const { orderId, orderReference, totalPrice, receiptToken } = orderResult;
+
+      // 2. Launch Paystack using the server-calculated total, unique order reference, and bound metadata
       const handler = window.PaystackPop.setup({
         key: publicKey,
         email: form.email,
-        amount: Math.round(cartTotal * 100), // Amount in pesewas
+        amount: Math.round(Number(totalPrice) * 100),
         currency: 'GHS',
-        ref: `WC-${new Date().getTime()}`,
-        callback: handlePaystackSuccess,
-        onClose: handlePaystackClose,
+        ref: orderReference,
+        metadata: {
+          orderId,
+          orderReference,
+        },
+        callback: (response) => {
+          apiFetch(`/orders/${orderId}/confirm-payment`, {
+            method: 'POST',
+            body: JSON.stringify({ reference: response.reference }),
+          })
+            .then(() => {
+              clearCart();
+              router.push(
+                `/order-confirmation?orderReference=${encodeURIComponent(orderReference)}&total=${encodeURIComponent(totalPrice)}&paid=true&token=${encodeURIComponent(receiptToken)}`
+              );
+            })
+            .catch((error) => {
+              toast.error(error.message || 'Payment verification failed. Please contact support.');
+            })
+            .finally(() => {
+              setLoading(false);
+            });
+        },
+        onClose: () => {
+          setLoading(false);
+          toast.error('Payment cancelled');
+        },
       });
 
       handler.openIframe();
     } catch (error) {
-      console.error('Paystack error:', error);
-      toast.error('Failed to initialize payment. Please try again.');
+      console.error('Checkout error:', error);
+      toast.error(error.message || 'Failed to initialize payment. Please try again.');
+      setLoading(false);
     }
   };
 
@@ -133,8 +130,8 @@ export default function CheckoutPage() {
 
   return (
     <>
-      <Script 
-        src="https://js.paystack.co/v1/inline.js" 
+      <Script
+        src="https://js.paystack.co/v1/inline.js"
         onLoad={() => setPaystackLoaded(true)}
       />
       <Navbar />
@@ -219,14 +216,14 @@ export default function CheckoutPage() {
               {loading ? 'Processing...' : `Pay GHS ${cartTotal.toFixed(2)} with Paystack`}
             </button>
             <p style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: '1rem' }}>
-              🔒 Secure payment powered by Paystack
+              Secure payment powered by Paystack
             </p>
           </form>
 
           <div className="cart-summary">
             <h3>Order Summary</h3>
             {cart.map((item) => (
-              <div key={item.id} className="cart-summary-row">
+              <div key={item.cartKey || `${item.product_id ?? item.id}:${item.purchase_type || 'pack'}`} className="cart-summary-row">
                 <span>{item.name} × {item.quantity}</span>
                 <span>GHS {(item.price * item.quantity).toFixed(2)}</span>
               </div>

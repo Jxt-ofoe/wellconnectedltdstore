@@ -46,10 +46,10 @@ In Vercel project settings, add these environment variables:
 
 ```
 NEXT_PUBLIC_API_URL=/api
-NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_live_a3d400788bf61ab4075869ec060e784abdf20c52
+NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_live_<your-paystack-public-key>
 
-TURSO_DATABASE_URL=libsql://connected-ernest20.aws-us-east-1.turso.io
-TURSO_AUTH_TOKEN=eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3NzU2MTIzMTYsImlkIjoiMDE5ZDZhYmQtYTkwMS03MjEyLWI1NDQtYzA1ODM2NzMyYWNhIiwicmlkIjoiNTQ1M2NiMDktM2Y0YS00OTc3LWIxMTAtYmFlYzBiZTVkMzk3In0.aeRWplGdeALBNHSGkjTubEVP5mqP3QQqODJJLpW-rIzBt-J71jhd1bAXxNPz33h0a7MRtrHjUfz_EKVEbSnYAQ
+TURSO_DATABASE_URL=libsql://<your-database>.turso.io
+TURSO_AUTH_TOKEN=<your-turso-auth-token>
 JWT_SECRET=your-super-secret-jwt-key-change-me
 PAYSTACK_SECRET_KEY=sk_live_your_actual_secret_key
 ```
@@ -108,7 +108,7 @@ Frontend will automatically use these routes since `NEXT_PUBLIC_API_URL=/api`
 
 1. **Visit your site:** `https://your-app.vercel.app`
 2. **Test API:** `https://your-app.vercel.app/api/health`
-3. **Admin login:** `admin@wellconnected.com` / `admin123`
+3. **Admin login:** `admin@wellconnected.com` / `<set-via-SEED_ADMIN_PASSWORD>`
 4. **Change password immediately**
 5. **Test checkout with Paystack**
 

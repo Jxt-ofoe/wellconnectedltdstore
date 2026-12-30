@@ -19,7 +19,7 @@ Since you have a monorepo, the easiest approach is to deploy frontend and backen
 5. **Environment Variables:**
    ```
    NEXT_PUBLIC_API_URL=https://your-backend-url.railway.app/api
-   NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_live_a3d400788bf61ab4075869ec060e784abdf20c52
+   NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_live_<your-paystack-public-key>
    ```
 
 6. Click "Deploy"
@@ -36,8 +36,8 @@ Since you have a monorepo, the easiest approach is to deploy frontend and backen
 5. **Environment Variables:**
    ```
    PORT=5000
-   TURSO_DATABASE_URL=libsql://connected-ernest20.aws-us-east-1.turso.io
-   TURSO_AUTH_TOKEN=eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3NzU2MTIzMTYsImlkIjoiMDE5ZDZhYmQtYTkwMS03MjEyLWI1NDQtYzA1ODM2NzMyYWNhIiwicmlkIjoiNTQ1M2NiMDktM2Y0YS00OTc3LWIxMTAtYmFlYzBiZTVkMzk3In0.aeRWplGdeALBNHSGkjTubEVP5mqP3QQqODJJLpW-rIzBt-J71jhd1bAXxNPz33h0a7MRtrHjUfz_EKVEbSnYAQ
+   TURSO_DATABASE_URL=libsql://<your-database>.turso.io
+   TURSO_AUTH_TOKEN=<your-turso-auth-token>
    JWT_SECRET=your-super-secret-jwt-key-change-me
    FRONTEND_URL=https://your-frontend.vercel.app
    PAYSTACK_SECRET_KEY=sk_live_your_actual_secret_key
